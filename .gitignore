@@ -1,0 +1,13 @@
+# Build artefacts
+*.o
+/ifj26
+*.zip
+*.log
+# Test outputs
+tests/**/*.actual
+tests/**/*.code.out
+/tmp/
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
