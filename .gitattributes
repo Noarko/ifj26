@@ -1,0 +1,5 @@
+* text=auto eol=lf
+*.sh text eol=lf
+tools/ic26int-* binary
+*.pdf binary
+*.zip binary
