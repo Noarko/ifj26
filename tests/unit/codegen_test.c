@@ -36,5 +36,20 @@ int main(void)
     cg_string(stdout, "");
     printf("\n");
 
+    printf("WRITE ");
+    cg_int(stdout, 42);
+    printf("\nWRITE string@\\010\n");
+
+    printf("WRITE ");
+    cg_int(stdout, -5);
+    printf("\nWRITE string@\\010\n");
+
+    printf("WRITE ");
+    cg_float(stdout, 2.5);
+    printf("\nWRITE string@\\010\n");
+
+    printf("WRITE ");
+    cg_float(stdout, -1.5);
+    printf("\nWRITE string@\\010\n");
     return 0;
 }
