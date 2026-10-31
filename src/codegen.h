@@ -21,4 +21,19 @@ void cg_int(FILE *out, long long value);
 // Vypíše sa desatinné číslo ako konštanta jazyka IFJcode26 (včetne "float@" +
 // formát %a)
 void cg_float(FILE *out, double value);
+
+typedef struct {
+  FILE *out;
+  const char *gen_function;
+  int counter_label;
+} CodeGen;
+// Kontext generátora sa inicializuje a výstup pôjde na out
+void cg_init(CodeGen *code_gen, FILE *out);
+// Nastaví sa meno generovanej funkcie a vynuluje sa počítadlo labelov
+void cg_set_function(CodeGen *code_gen, const char *name);
+// Vráti nové ID pre label
+int cg_new_label_id(CodeGen *code_gen);
+// Vypíše sa label s daným ID v tvare $funkcia$druh$cislo$cast
+void cg_label_name(CodeGen *code_gen, const char *kind, int id,
+                   const char *part);
 #endif // CODEGEN_H
