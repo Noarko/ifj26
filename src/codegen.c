@@ -48,3 +48,11 @@ void cg_label_name(CodeGen *code_gen, const char *kind, int id,
   fprintf(code_gen->out, "$%s$%s$%d$%s", code_gen->gen_function, kind, id,
           part);
 }
+// Implementácia codegen.h
+void cg_program_start(CodeGen *code_gen, const char *main_name) {
+  fprintf(code_gen->out, ".IFJcode26\n");
+  fprintf(code_gen->out, "CALL $%s\n", main_name);
+  fprintf(code_gen->out, "EXIT int@0\n");
+}
+// Implementácia codegen.h
+void cg_program_end(CodeGen *code_gen) { (void)code_gen; }

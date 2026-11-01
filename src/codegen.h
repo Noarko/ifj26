@@ -36,4 +36,8 @@ int cg_new_label_id(CodeGen *code_gen);
 // Vypíše sa label s daným ID v tvare $funkcia$druh$cislo$cast
 void cg_label_name(CodeGen *code_gen, const char *kind, int id,
                    const char *part);
+// Vypíše sa začiatok programu
+void cg_program_start(CodeGen *code_gen, const char *main_name);
+// Vypíše sa koniec programu
+void cg_program_end(CodeGen *code_gen);
 #endif // CODEGEN_H
