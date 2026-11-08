@@ -24,7 +24,28 @@ int main(void) {
 
   // hlavná funkcia (ručne, kým nebude hotový bod 4)
   printf("LABEL $runFoo\n");
-  printf("WRITE string@program\\032OK\\010\n");
+  printf("CREATEFRAME\n");
+  printf("PUSHFRAME\n");
+
+  // dve premenné "x" v rôznych scopoch (ako v ukážke 03_scope)
+  cg_define_variable(&cg, "x", 1);
+  cg_define_variable(&cg, "x", 2);
+
+  printf("MOVE ");
+  cg_variable(&cg, "x", 1);
+  printf(" int@10\n");
+
+  printf("MOVE ");
+  cg_variable(&cg, "x", 2);
+  printf(" int@20\n");
+
+  printf("WRITE ");
+  cg_variable(&cg, "x", 2);
+  printf("\nWRITE ");
+  cg_variable(&cg, "x", 1);
+  printf("\nWRITE string@\\032program\\032OK\\010\n");
+
+  printf("POPFRAME\n");
   printf("RETURN\n");
 
   // ďalšia funkcia – sem sa vykonávanie nesmie dostať

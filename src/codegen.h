@@ -40,4 +40,9 @@ void cg_label_name(CodeGen *code_gen, const char *kind, int id,
 void cg_program_start(CodeGen *code_gen, const char *main_name);
 // Vypíše sa koniec programu
 void cg_program_end(CodeGen *code_gen);
+// Vypíše premennú rámca s čišlom rozsahu platnosti
+void cg_variable(CodeGen *code_gen, const char *name, int scope);
+// Vypíše definíciu premennej a nový riadok
+void cg_define_variable(CodeGen *code_gen, const char *name, int scope);
+
 #endif // CODEGEN_H

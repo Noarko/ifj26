@@ -56,3 +56,13 @@ void cg_program_start(CodeGen *code_gen, const char *main_name) {
 }
 // Implementácia codegen.h
 void cg_program_end(CodeGen *code_gen) { (void)code_gen; }
+// Implementácia codegen.h
+void cg_variable(CodeGen *code_gen, const char *name, int scope) {
+  fprintf(code_gen->out, "LF@%s$%d", name, scope);
+}
+// Implementácia codegen.h
+void cg_define_variable(CodeGen *code_gen, const char *name, int scope) {
+  fprintf(code_gen->out, "DEFVAR ");
+  cg_variable(code_gen, name, scope);
+  fprintf(code_gen->out, "\n");
+}
