@@ -44,5 +44,13 @@ void cg_program_end(CodeGen *code_gen);
 void cg_variable(CodeGen *code_gen, const char *name, int scope);
 // Vypíše definíciu premennej a nový riadok
 void cg_define_variable(CodeGen *code_gen, const char *name, int scope);
+// Vypíše začiatok funkcie (label, createframe, pushframe)
+void cg_function_start(CodeGen *code_gen, const char *name);
+// Vypíše koniec funkcie (popframe, return)
+void cg_function_end(CodeGen *code_gen);
+// Vypíše pushe premennej, vloží hodnotu do zásobníka
+void cg_push_variable(CodeGen *code_gen, const char *name, int scope);
+// Vypíše popy premennej, vyberie hodnotu zo zásobníka
+void cg_pop_variable(CodeGen *code_gen, const char *name, int scope);
 
 #endif // CODEGEN_H

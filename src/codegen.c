@@ -66,3 +66,27 @@ void cg_define_variable(CodeGen *code_gen, const char *name, int scope) {
   cg_variable(code_gen, name, scope);
   fprintf(code_gen->out, "\n");
 }
+// Implementácia codegen.h
+void cg_function_start(CodeGen *code_gen, const char *name) {
+  cg_set_function(code_gen, name);
+  fprintf(code_gen->out, "LABEL $%s\n", name);
+  fprintf(code_gen->out, "CREATEFRAME\n");
+  fprintf(code_gen->out, "PUSHFRAME\n");
+}
+// Implementácia codegen.h
+void cg_function_end(CodeGen *code_gen) {
+  fprintf(code_gen->out, "POPFRAME\n");
+  fprintf(code_gen->out, "RETURN\n");
+}
+// Implementácia codegen.h
+void cg_push_variable(CodeGen *code_gen, const char *name, int scope) {
+  fprintf(code_gen->out, "PUSHS ");
+  cg_variable(code_gen, name, scope);
+  fprintf(code_gen->out, "\n");
+}
+// Implementácia codegen.h
+void cg_pop_variable(CodeGen *code_gen, const char *name, int scope) {
+  fprintf(code_gen->out, "POPS ");
+  cg_variable(code_gen, name, scope);
+  fprintf(code_gen->out, "\n");
+}
