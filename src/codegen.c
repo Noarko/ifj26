@@ -22,7 +22,37 @@ void cg_string(FILE *out, const char *str) {
       fputc(c, out);
   }
 }
-
+// Implementácia codegen.h
 void cg_int(FILE *out, long long value) { fprintf(out, "int@%lld", value); }
-
+// Implementácia codegen.h
 void cg_float(FILE *out, double value) { fprintf(out, "float@%a", value); }
+// Implementácia codegen.h
+void cg_init(CodeGen *code_gen, FILE *out) {
+  code_gen->out = out;
+  code_gen->gen_function = "";
+  code_gen->counter_label = 0;
+}
+// Implementácia codegen.h
+void cg_set_function(CodeGen *code_gen, const char *name) {
+  code_gen->gen_function = name;
+  code_gen->counter_label = 0;
+}
+// Implementácia codegen.h
+int cg_new_label_id(CodeGen *code_gen) {
+  code_gen->counter_label++;
+  return code_gen->counter_label;
+}
+// Implementácia codegen.h
+void cg_label_name(CodeGen *code_gen, const char *kind, int id,
+                   const char *part) {
+  fprintf(code_gen->out, "$%s$%s$%d$%s", code_gen->gen_function, kind, id,
+          part);
+}
+// Implementácia codegen.h
+void cg_program_start(CodeGen *code_gen, const char *main_name) {
+  fprintf(code_gen->out, ".IFJcode26\n");
+  fprintf(code_gen->out, "CALL $%s\n", main_name);
+  fprintf(code_gen->out, "EXIT int@0\n");
+}
+// Implementácia codegen.h
+void cg_program_end(CodeGen *code_gen) { (void)code_gen; }
