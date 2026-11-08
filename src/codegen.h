@@ -15,4 +15,10 @@
 
 // Vypíše sa reťazec ako konštanta jazyka IFJcode26 (včetne prefixu "string@")
 void cg_string(FILE *out, const char *str);
+// Vypíše sa celé číslo ako konštanta jazyka IFJcode26 (včetne "int@" + číslo v
+// desiatkovej sústave)
+void cg_int(FILE *out, long long value);
+// Vypíše sa desatinné číslo ako konštanta jazyka IFJcode26 (včetne "float@" +
+// formát %a)
+void cg_float(FILE *out, double value);
 #endif // CODEGEN_H

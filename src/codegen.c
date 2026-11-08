@@ -22,3 +22,7 @@ void cg_string(FILE *out, const char *str) {
       fputc(c, out);
   }
 }
+
+void cg_int(FILE *out, long long value) { fprintf(out, "int@%lld", value); }
+
+void cg_float(FILE *out, double value) { fprintf(out, "float@%a", value); }
