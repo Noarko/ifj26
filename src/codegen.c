@@ -90,3 +90,31 @@ void cg_pop_variable(CodeGen *code_gen, const char *name, int scope) {
   cg_variable(code_gen, name, scope);
   fprintf(code_gen->out, "\n");
 }
+// Implementácia codegen.h
+void cg_call(CodeGen *code_gen, const char *name) {
+  fprintf(code_gen->out, "CALL $%s\n", name);
+}
+// Implementácia codegen.h
+void cg_clear(CodeGen *code_gen) { fprintf(code_gen->out, "CLEARS\n"); }
+// Implementácia codegen.h
+void cg_push_int(CodeGen *code_gen, long long value) {
+  fprintf(code_gen->out, "PUSHS ");
+  cg_int(code_gen->out, value);
+  fprintf(code_gen->out, "\n");
+}
+// Implementácia codegen.h
+void cg_push_float(CodeGen *code_gen, double value) {
+  fprintf(code_gen->out, "PUSHS ");
+  cg_float(code_gen->out, value);
+  fprintf(code_gen->out, "\n");
+}
+// Implementácia codegen.h
+void cg_push_string(CodeGen *code_gen, const char *str) {
+  fprintf(code_gen->out, "PUSHS ");
+  cg_string(code_gen->out, str);
+  fprintf(code_gen->out, "\n");
+}
+// Implementácia codegen.h
+void cg_push_nil(CodeGen *code_gen) {
+  fprintf(code_gen->out, "PUSHS nil@nil\n");
+}

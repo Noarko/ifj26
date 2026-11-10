@@ -52,5 +52,17 @@ void cg_function_end(CodeGen *code_gen);
 void cg_push_variable(CodeGen *code_gen, const char *name, int scope);
 // Vypíše popy premennej, vyberie hodnotu zo zásobníka
 void cg_pop_variable(CodeGen *code_gen, const char *name, int scope);
+// Vypíše volanie funkcie s daným menom
+void cg_call(CodeGen *code_gen, const char *name);
+// Vypíše clear, vyčistí zásobník
+void cg_clear(CodeGen *code_gen);
+// Vložia konštantu na zásobník
+void cg_push_int(CodeGen *code_gen, long long value);
+
+void cg_push_float(CodeGen *code_gen, double value);
+
+void cg_push_string(CodeGen *code_gen, const char *str);
+
+void cg_push_nil(CodeGen *code_gen);
 
 #endif // CODEGEN_H
