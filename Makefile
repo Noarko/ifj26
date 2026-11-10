@@ -47,6 +47,12 @@ debug: clean $(TARGET)
 test: $(TARGET)
 	./tests/run_tests.sh
 
+.PHONY: test-parser
+test-parser:
+	mkdir -p tmp
+	$(CC) $(CFLAGS) -Isrc tests/unit/parser_prefix_test.c src/parser.c src/ast.c $(LDFLAGS) -o tmp/parser_prefix_test
+	./tmp/parser_prefix_test
+
 # Submission archive (run tools/is_it_ok.sh on the result).
 PACK := xlogin00.zip
 .PHONY: pack

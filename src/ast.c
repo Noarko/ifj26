@@ -10,4 +10,17 @@
 
 #include "ast.h"
 
-// TODO (člen 2): implementace.
+#include <stdlib.h>
+
+/** Frees all strings and parameter nodes owned by the header. */
+void ast_function_header_free(AstFunctionHeader *header) {
+  free(header->name);
+  AstParameter *parameter = header->parameters;
+  while (parameter != NULL) {
+    AstParameter *next = parameter->next;
+    free(parameter->name);
+    free(parameter);
+    parameter = next;
+  }
+  *header = (AstFunctionHeader){0};
+}
