@@ -172,3 +172,49 @@ void cg_negate_float(CodeGen *code_gen) {
   cg_push_float(code_gen, -1.0);
   fprintf(code_gen->out, "MULS\n");
 }
+// Implementácia codegen.h
+int cg_if_start(CodeGen *code_gen) {
+  int id = cg_new_label_id(code_gen);
+  fprintf(code_gen->out, "PUSHS bool@false\n");
+  fprintf(code_gen->out, "JUMPIFEQS ");
+  cg_label_name(code_gen, "if", id, "else");
+  fprintf(code_gen->out, "\n");
+  return id;
+}
+// Implementácia codegen.h
+void cg_if_else(CodeGen *code_gen, int id) {
+  fprintf(code_gen->out, "JUMP ");
+  cg_label_name(code_gen, "if", id, "end");
+  fprintf(code_gen->out, "\nLABEL ");
+  cg_label_name(code_gen, "if", id, "else");
+  fprintf(code_gen->out, "\n");
+}
+// Implementácia codegen.h
+void cg_if_end(CodeGen *code_gen, int id) {
+  fprintf(code_gen->out, "LABEL ");
+  cg_label_name(code_gen, "if", id, "end");
+  fprintf(code_gen->out, "\n");
+}
+// Implementácia codegen.h
+int cg_while_start(CodeGen *code_gen) {
+  int id = cg_new_label_id(code_gen);
+  fprintf(code_gen->out, "LABEL ");
+  cg_label_name(code_gen, "while", id, "start");
+  fprintf(code_gen->out, "\n");
+  return id;
+}
+// Implementácia codegen.h
+void cg_while_condition(CodeGen *code_gen, int id) {
+  fprintf(code_gen->out, "PUSHS bool@false\n");
+  fprintf(code_gen->out, "JUMPIFEQS ");
+  cg_label_name(code_gen, "while", id, "end");
+  fprintf(code_gen->out, "\n");
+}
+// Implementácia codegen.h
+void cg_while_end(CodeGen *code_gen, int id) {
+  fprintf(code_gen->out, "JUMP ");
+  cg_label_name(code_gen, "while", id, "start");
+  fprintf(code_gen->out, "\nLABEL ");
+  cg_label_name(code_gen, "while", id, "end");
+  fprintf(code_gen->out, "\n");
+}

@@ -89,4 +89,17 @@ void cg_not_equal(CodeGen *code_gen);
 void cg_negate_int(CodeGen *code_gen);
 // Negácia floatu
 void cg_negate_float(CodeGen *code_gen);
+// If, zavolá sa keď je podmienka na zásobníku
+int cg_if_start(CodeGen *code_gen);
+// If, skok na koniec ifu a na začiatok elseu
+void cg_if_else(CodeGen *code_gen, int id);
+// If, koniec ifu
+void cg_if_end(CodeGen *code_gen, int id);
+// While, označenie začiatku cyklu, vracia ID pre condition a end
+int cg_while_start(CodeGen *code_gen);
+// While, zavolá sa keď je podmienka na zásobníku, ak nie skončí cyklus
+void cg_while_condition(CodeGen *code_gen, int id);
+// While, koniec cyklu, skočí späť na začiatok cyklu
+void cg_while_end(CodeGen *code_gen, int id);
+
 #endif // CODEGEN_H
