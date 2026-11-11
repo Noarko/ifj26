@@ -66,3 +66,109 @@ void cg_define_variable(CodeGen *code_gen, const char *name, int scope) {
   cg_variable(code_gen, name, scope);
   fprintf(code_gen->out, "\n");
 }
+// Implementácia codegen.h
+void cg_function_start(CodeGen *code_gen, const char *name) {
+  cg_set_function(code_gen, name);
+  fprintf(code_gen->out, "LABEL $%s\n", name);
+  fprintf(code_gen->out, "CREATEFRAME\n");
+  fprintf(code_gen->out, "PUSHFRAME\n");
+  fprintf(code_gen->out, "DEFVAR LF@%%left\n");
+  fprintf(code_gen->out, "DEFVAR LF@%%right\n");
+}
+// Implementácia codegen.h
+void cg_function_end(CodeGen *code_gen) {
+  fprintf(code_gen->out, "POPFRAME\n");
+  fprintf(code_gen->out, "RETURN\n");
+}
+// Implementácia codegen.h
+void cg_push_variable(CodeGen *code_gen, const char *name, int scope) {
+  fprintf(code_gen->out, "PUSHS ");
+  cg_variable(code_gen, name, scope);
+  fprintf(code_gen->out, "\n");
+}
+// Implementácia codegen.h
+void cg_pop_variable(CodeGen *code_gen, const char *name, int scope) {
+  fprintf(code_gen->out, "POPS ");
+  cg_variable(code_gen, name, scope);
+  fprintf(code_gen->out, "\n");
+}
+// Implementácia codegen.h
+void cg_call(CodeGen *code_gen, const char *name) {
+  fprintf(code_gen->out, "CALL $%s\n", name);
+}
+// Implementácia codegen.h
+void cg_clear(CodeGen *code_gen) { fprintf(code_gen->out, "CLEARS\n"); }
+// Implementácia codegen.h
+void cg_push_int(CodeGen *code_gen, long long value) {
+  fprintf(code_gen->out, "PUSHS ");
+  cg_int(code_gen->out, value);
+  fprintf(code_gen->out, "\n");
+}
+// Implementácia codegen.h
+void cg_push_float(CodeGen *code_gen, double value) {
+  fprintf(code_gen->out, "PUSHS ");
+  cg_float(code_gen->out, value);
+  fprintf(code_gen->out, "\n");
+}
+// Implementácia codegen.h
+void cg_push_string(CodeGen *code_gen, const char *str) {
+  fprintf(code_gen->out, "PUSHS ");
+  cg_string(code_gen->out, str);
+  fprintf(code_gen->out, "\n");
+}
+// Implementácia codegen.h
+void cg_push_nil(CodeGen *code_gen) {
+  fprintf(code_gen->out, "PUSHS nil@nil\n");
+}
+// Implementácia codegen.h
+void cg_int_to_float(CodeGen *code_gen) {
+  fprintf(code_gen->out, "INT2FLOATS\n");
+}
+// Implementácia codegen.h
+void cg_add(CodeGen *code_gen) { fprintf(code_gen->out, "ADDS\n"); }
+// Implementácia codegen.h
+void cg_sub(CodeGen *code_gen) { fprintf(code_gen->out, "SUBS\n"); }
+// Implementácia codegen.h
+void cg_mul(CodeGen *code_gen) { fprintf(code_gen->out, "MULS\n"); }
+// Implementácia codegen.h
+void cg_div_int(CodeGen *code_gen) { fprintf(code_gen->out, "IDIVS\n"); }
+// Implementácia codegen.h
+void cg_div_float(CodeGen *code_gen) { fprintf(code_gen->out, "DIVS\n"); }
+// Implementácia codegen.h - pravý operand je navrchu
+void cg_concat(CodeGen *code_gen) {
+  fprintf(code_gen->out, "POPS LF@%%right\n");
+  fprintf(code_gen->out, "POPS LF@%%left\n");
+  fprintf(code_gen->out, "CONCAT LF@%%left LF@%%left LF@%%right\n");
+  fprintf(code_gen->out, "PUSHS LF@%%left\n");
+}
+// Implementácia codegen.h
+void cg_less(CodeGen *code_gen) { fprintf(code_gen->out, "LTS\n"); }
+// Implementácia codegen.h
+void cg_more(CodeGen *code_gen) { fprintf(code_gen->out, "GTS\n"); }
+// Implementácia codegen.h
+void cg_equal(CodeGen *code_gen) { fprintf(code_gen->out, "EQS\n"); }
+// Implementácia codegen.h - A <= B <=> NOT(A > B)
+void cg_less_equal(CodeGen *code_gen) {
+  fprintf(code_gen->out, "GTS\n");
+  fprintf(code_gen->out, "NOTS\n");
+}
+// Implementácia codegen.h - A >= B <=> NOT(A < B)
+void cg_more_equal(CodeGen *code_gen) {
+  fprintf(code_gen->out, "LTS\n");
+  fprintf(code_gen->out, "NOTS\n");
+}
+// Implementácia codegen.h - A != B <=> NOT(A == B)
+void cg_not_equal(CodeGen *code_gen) {
+  fprintf(code_gen->out, "EQS\n");
+  fprintf(code_gen->out, "NOTS\n");
+}
+// Implementácia codegen.h
+void cg_negate_int(CodeGen *code_gen) {
+  cg_push_int(code_gen, -1);
+  fprintf(code_gen->out, "MULS\n");
+}
+// Implementácia codegen.h
+void cg_negate_float(CodeGen *code_gen) {
+  cg_push_float(code_gen, -1.0);
+  fprintf(code_gen->out, "MULS\n");
+}

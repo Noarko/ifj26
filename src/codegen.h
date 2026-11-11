@@ -44,5 +44,49 @@ void cg_program_end(CodeGen *code_gen);
 void cg_variable(CodeGen *code_gen, const char *name, int scope);
 // Vypíše definíciu premennej a nový riadok
 void cg_define_variable(CodeGen *code_gen, const char *name, int scope);
+// Vypíše začiatok funkcie (label, createframe, pushframe)
+void cg_function_start(CodeGen *code_gen, const char *name);
+// Vypíše koniec funkcie (popframe, return)
+void cg_function_end(CodeGen *code_gen);
+// Vypíše pushe premennej, vloží hodnotu do zásobníka
+void cg_push_variable(CodeGen *code_gen, const char *name, int scope);
+// Vypíše popy premennej, vyberie hodnotu zo zásobníka
+void cg_pop_variable(CodeGen *code_gen, const char *name, int scope);
+// Vypíše volanie funkcie s daným menom
+void cg_call(CodeGen *code_gen, const char *name);
+// Vypíše clear, vyčistí zásobník
+void cg_clear(CodeGen *code_gen);
+// Vložia konštantu na zásobník
+void cg_push_int(CodeGen *code_gen, long long value);
 
+void cg_push_float(CodeGen *code_gen, double value);
+
+void cg_push_string(CodeGen *code_gen, const char *str);
+
+void cg_push_nil(CodeGen *code_gen);
+
+void cg_int_to_float(CodeGen *code_gen);
+// Sčítanie
+void cg_add(CodeGen *code_gen);
+// Odčítanie
+void cg_sub(CodeGen *code_gen);
+// Násobenie
+void cg_mul(CodeGen *code_gen);
+// Delenie integerov
+void cg_div_int(CodeGen *code_gen);
+// Delenie floatov
+void cg_div_float(CodeGen *code_gen);
+// Spojenie dvoch reťazcov v zásobníku
+void cg_concat(CodeGen *code_gen);
+// Porovnanie a vloženie výsledku do zásobníka ako boolean
+void cg_less(CodeGen *code_gen);
+void cg_more(CodeGen *code_gen);
+void cg_equal(CodeGen *code_gen);
+void cg_less_equal(CodeGen *code_gen);
+void cg_more_equal(CodeGen *code_gen);
+void cg_not_equal(CodeGen *code_gen);
+// Negácia intu
+void cg_negate_int(CodeGen *code_gen);
+// Negácia floatu
+void cg_negate_float(CodeGen *code_gen);
 #endif // CODEGEN_H
