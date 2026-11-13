@@ -111,5 +111,17 @@ void cg_read_line(CodeGen *code_gen);
 void cg_read_int(CodeGen *code_gen);
 // Prečíta double a vloží ho na zásobník
 void cg_read_double(CodeGen *code_gen);
+// Prevedie int na string
+void cg_to_str_int(CodeGen *code_gen);
+// Prevedie double na string
+void cg_to_str_float(CodeGen *code_gen);
+// Nahradí hodnotu reťazcom
+void cg_to_str_unit(CodeGen *code_gen);
+// Odsekne desatinnú časť
+void cg_to_int(CodeGen *code_gen);
+// Zistí dĺžku reťazca
+void cg_str_length(CodeGen *code_gen);
+// Prevedie na jednoznakový reťazec s daným ASCII kódom
+void cg_char(CodeGen *code_gen);
 
 #endif // CODEGEN_H

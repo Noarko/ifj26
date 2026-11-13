@@ -257,3 +257,24 @@ void cg_read_double(CodeGen *code_gen) {
   cg_label_name(code_gen, "read", id, "ok");
   fprintf(code_gen->out, "\nPUSHS LF@%%left\n");
 }
+// Implementácia codegen.h
+void cg_to_str_int(CodeGen *code_gen) { fprintf(code_gen->out, "INT2STRS\n"); }
+// Implementácia codegen.h
+void cg_to_str_float(CodeGen *code_gen) {
+  fprintf(code_gen->out, "FLOAT2STRS\n");
+}
+// Implementácia codegen.h
+void cg_to_str_unit(CodeGen *code_gen) {
+  fprintf(code_gen->out, "POPS LF@%%left\n");
+  fprintf(code_gen->out, "PUSHS string@()\n");
+}
+// Implementácia codegen.h
+void cg_to_int(CodeGen *code_gen) { fprintf(code_gen->out, "FLOAT2INTS\n"); }
+// Implementácia codegen.h
+void cg_str_length(CodeGen *code_gen) {
+  fprintf(code_gen->out, "POPS LF@%%left\n");
+  fprintf(code_gen->out, "STRLEN LF@%%left LF@%%left\n");
+  fprintf(code_gen->out, "PUSHS LF@%%left\n");
+}
+// Implementácia codegen.h
+void cg_char(CodeGen *code_gen) { fprintf(code_gen->out, "INT2CHARS\n"); }
