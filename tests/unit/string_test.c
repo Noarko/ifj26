@@ -45,6 +45,24 @@ int main(void) {
   cg_ord(&cg);
   print_line(&cg);
 
+  cg_push_string(&cg, "hello"); // subStr("hello", 1, 4) -> "ell"
+  cg_push_int(&cg, 1);
+  cg_push_int(&cg, 4);
+  cg_substr(&cg);
+  print_line(&cg);
+
+  cg_push_string(&cg, "hello"); // subStr("hello", 2, 2) -> "" (prázdny)
+  cg_push_int(&cg, 2);
+  cg_push_int(&cg, 2);
+  cg_substr(&cg);
+  print_line(&cg);
+
+  cg_push_string(&cg, "abc"); // subStr("abc", 2, 10) -> end > dĺžka -> chyba 40
+  cg_push_int(&cg, 2);
+  cg_push_int(&cg, 10);
+  cg_substr(&cg);
+  print_line(&cg); // sem sa program nedostane
+
   cg_push_nil(&cg);
   cg_function_end(&cg);
   cg_program_end(&cg);

@@ -126,4 +126,7 @@ void cg_char(CodeGen *code_gen);
 // ASCII kód znaku na indexe i, alebo -1, vkladá výsledok na argumenty s a i na
 // zásobník
 void cg_ord(CodeGen *code_gen);
+// Vystrihne časť reťazca, ak indexy nedávajú zmysel dá chybu 40
+void cg_substr(CodeGen *code_gen);
+
 #endif // CODEGEN_H

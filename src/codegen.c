@@ -289,17 +289,17 @@ void cg_ord(CodeGen *code_gen) {
   fprintf(code_gen->out, "POPS LF@%%start\n");
   fprintf(code_gen->out, "POPS LF@%%str\n");
   fprintf(code_gen->out, "STRLEN LF@%%len LF@%%str\n");
-
+  // i < 0 (mimo reťazca)
   fprintf(code_gen->out, "LT LF@%%cond LF@%%start int@0\n");
   fprintf(code_gen->out, "JUMPIFEQ ");
   cg_label_name(code_gen, "ord", id, "out");
   fprintf(code_gen->out, " LF@%%cond bool@true\n");
-
+  // i >= dĺžka (mimo reťazca)
   fprintf(code_gen->out, "LT LF@%%cond LF@%%start LF@%%len\n");
   fprintf(code_gen->out, "JUMPIFEQ ");
   cg_label_name(code_gen, "ord", id, "out");
   fprintf(code_gen->out, " LF@%%cond bool@false\n");
-
+  // index je v poriadku -> ASCII kód
   fprintf(code_gen->out, "STRI2INT LF@%%cond LF@%%str LF@%%start\n");
   fprintf(code_gen->out, "PUSHS LF@%%cond\n");
   fprintf(code_gen->out, "JUMP ");
@@ -310,4 +310,59 @@ void cg_ord(CodeGen *code_gen) {
   fprintf(code_gen->out, "LABEL ");
   cg_label_name(code_gen, "ord", id, "end");
   fprintf(code_gen->out, "\n");
+}
+// Implementácia codegen.h
+void cg_substr(CodeGen *code_gen) {
+  int id = cg_new_label_id(code_gen);
+  // argumenty zo zásobníka odzadu
+  fprintf(code_gen->out, "POPS LF@%%end\n");
+  fprintf(code_gen->out, "POPS LF@%%start\n");
+  fprintf(code_gen->out, "POPS LF@%%str\n");
+  fprintf(code_gen->out, "STRLEN LF@%%len LF@%%str\n");
+  // kontroly pre chybu 40
+  fprintf(code_gen->out, "LT LF@%%cond LF@%%start int@0\n");
+  fprintf(code_gen->out, "JUMPIFEQ ");
+  cg_label_name(code_gen, "substr", id, "error");
+  fprintf(code_gen->out, " LF@%%cond bool@true\n");
+
+  fprintf(code_gen->out, "LT LF@%%cond LF@%%end int@0\n");
+  fprintf(code_gen->out, "JUMPIFEQ ");
+  cg_label_name(code_gen, "substr", id, "error");
+  fprintf(code_gen->out, " LF@%%cond bool@true\n");
+
+  fprintf(code_gen->out, "GT LF@%%cond LF@%%start LF@%%end\n");
+  fprintf(code_gen->out, "JUMPIFEQ ");
+  cg_label_name(code_gen, "substr", id, "error");
+  fprintf(code_gen->out, " LF@%%cond bool@true\n");
+
+  fprintf(code_gen->out, "LT LF@%%cond LF@%%start LF@%%len\n");
+  fprintf(code_gen->out, "JUMPIFEQ ");
+  cg_label_name(code_gen, "substr", id, "error");
+  fprintf(code_gen->out, " LF@%%cond bool@false\n");
+
+  fprintf(code_gen->out, "GT LF@%%cond LF@%%end LF@%%len\n");
+  fprintf(code_gen->out, "JUMPIFEQ ");
+  cg_label_name(code_gen, "substr", id, "error");
+  fprintf(code_gen->out, " LF@%%cond bool@true\n");
+  // výsledok = "", kým start != end k výsledku sa pridá znak str[start],
+  // start++
+  fprintf(code_gen->out, "MOVE LF@%%left string@\n");
+  fprintf(code_gen->out, "LABEL ");
+  cg_label_name(code_gen, "substr", id, "loop");
+  fprintf(code_gen->out, "\nJUMPIFEQ ");
+  cg_label_name(code_gen, "substr", id, "done");
+  fprintf(code_gen->out, " LF@%%start LF@%%end\n");
+  fprintf(code_gen->out, "GETCHAR LF@%%right LF@%%str LF@%%start\n");
+  fprintf(code_gen->out, "CONCAT LF@%%left LF@%%left LF@%%right\n");
+  fprintf(code_gen->out, "ADD LF@%%start LF@%%start int@1\n");
+  fprintf(code_gen->out, "JUMP ");
+  cg_label_name(code_gen, "substr", id, "loop");
+  // chyba 40 - sem sa skáče z kontroly
+  fprintf(code_gen->out, "\nLABEL ");
+  cg_label_name(code_gen, "substr", id, "error");
+  fprintf(code_gen->out, "\nEXIT int@40\n");
+  // koniec dá výsledok na zásobník
+  fprintf(code_gen->out, "LABEL ");
+  cg_label_name(code_gen, "substr", id, "done");
+  fprintf(code_gen->out, "\nPUSHS LF@%%left\n");
 }
