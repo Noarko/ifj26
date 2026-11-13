@@ -218,3 +218,42 @@ void cg_while_end(CodeGen *code_gen, int id) {
   cg_label_name(code_gen, "while", id, "end");
   fprintf(code_gen->out, "\n");
 }
+// Implementácia codegen.h
+void cg_print(CodeGen *code_gen) {
+  fprintf(code_gen->out, "POPS LF@%%left\n");
+  fprintf(code_gen->out, "WRITE LF@%%left\n");
+}
+// Implementácia codegen.h
+void cg_print_unit(CodeGen *code_gen) {
+  fprintf(code_gen->out, "POPS LF@%%left\n");
+  fprintf(code_gen->out, "WRITE string@()\n");
+}
+// Implementácia codegen.h
+void cg_read_line(CodeGen *code_gen) {
+  fprintf(code_gen->out, "READ LF@%%left string\n");
+  fprintf(code_gen->out, "PUSHS LF@%%left\n");
+}
+// Implementácia codegen.h
+void cg_read_int(CodeGen *code_gen) {
+  int id = cg_new_label_id(code_gen);
+  fprintf(code_gen->out, "READ LF@%%left int\n");
+  fprintf(code_gen->out, "JUMPIFNEQ ");
+  cg_label_name(code_gen, "read", id, "ok");
+  fprintf(code_gen->out, " LF@%%left nil@nil\n");
+  fprintf(code_gen->out, "MOVE LF@%%left int@0\n");
+  fprintf(code_gen->out, "LABEL ");
+  cg_label_name(code_gen, "read", id, "ok");
+  fprintf(code_gen->out, "\nPUSHS LF@%%left\n");
+}
+// Implementácia codegen.h
+void cg_read_double(CodeGen *code_gen) {
+  int id = cg_new_label_id(code_gen);
+  fprintf(code_gen->out, "READ LF@%%left float\n");
+  fprintf(code_gen->out, "JUMPIFNEQ ");
+  cg_label_name(code_gen, "read", id, "ok");
+  fprintf(code_gen->out, " LF@%%left nil@nil\n");
+  fprintf(code_gen->out, "MOVE LF@%%left float@0x0p+0\n");
+  fprintf(code_gen->out, "LABEL ");
+  cg_label_name(code_gen, "read", id, "ok");
+  fprintf(code_gen->out, "\nPUSHS LF@%%left\n");
+}

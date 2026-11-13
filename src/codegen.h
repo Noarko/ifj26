@@ -101,5 +101,15 @@ int cg_while_start(CodeGen *code_gen);
 void cg_while_condition(CodeGen *code_gen, int id);
 // While, koniec cyklu, skočí späť na začiatok cyklu
 void cg_while_end(CodeGen *code_gen, int id);
+// Vyberie a vypíše hodnotu zo zásobníka, vypisuje inštrukciov WRITE
+void cg_print(CodeGen *code_gen);
+// Vyberie a vypíše hodnotu zo zásobníka a vypíše "()"
+void cg_print_unit(CodeGen *code_gen);
+// Prečíta riadok a vloží ho na zásobník
+void cg_read_line(CodeGen *code_gen);
+// Prečíta int a vloží ho na zásobník
+void cg_read_int(CodeGen *code_gen);
+// Prečíta double a vloží ho na zásobník
+void cg_read_double(CodeGen *code_gen);
 
 #endif // CODEGEN_H
