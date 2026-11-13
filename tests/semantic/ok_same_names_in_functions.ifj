@@ -1,0 +1,16 @@
+import ifj26.*
+
+def f(): Int =
+  val x = 1
+  x
+
+def g(): Int =
+  val x = 2
+  x
+
+@main def main(): Unit =
+  val a = f()
+  val b = g()
+  print(a)
+  print(b)
+  print("\n")

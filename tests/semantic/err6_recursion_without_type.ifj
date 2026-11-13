@@ -1,0 +1,9 @@
+import ifj26.*
+
+def f(n: Int) =
+  val r = f(n)
+  r
+
+@main def main(): Unit =
+  val x = f(1)
+  print(x)

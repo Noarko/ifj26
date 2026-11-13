@@ -1,0 +1,9 @@
+import ifj26.*
+
+@main def main(): Unit =
+  val r = twice(21)
+  print(r)
+  print("\n")
+
+def twice(n: Int): Int =
+  n * 2

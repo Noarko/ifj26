@@ -1,0 +1,11 @@
+import ifj26.*
+
+@main def main(): Unit =
+  val x = 10
+  if x > 0 then
+    val x = 20
+    print(x)
+  else
+    ()
+  print(x)
+  print("\n")
