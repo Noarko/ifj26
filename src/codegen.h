@@ -89,4 +89,44 @@ void cg_not_equal(CodeGen *code_gen);
 void cg_negate_int(CodeGen *code_gen);
 // Negácia floatu
 void cg_negate_float(CodeGen *code_gen);
+// If, zavolá sa keď je podmienka na zásobníku
+int cg_if_start(CodeGen *code_gen);
+// If, skok na koniec ifu a na začiatok elseu
+void cg_if_else(CodeGen *code_gen, int id);
+// If, koniec ifu
+void cg_if_end(CodeGen *code_gen, int id);
+// While, označenie začiatku cyklu, vracia ID pre condition a end
+int cg_while_start(CodeGen *code_gen);
+// While, zavolá sa keď je podmienka na zásobníku, ak nie skončí cyklus
+void cg_while_condition(CodeGen *code_gen, int id);
+// While, koniec cyklu, skočí späť na začiatok cyklu
+void cg_while_end(CodeGen *code_gen, int id);
+// Vyberie a vypíše hodnotu zo zásobníka, vypisuje inštrukciov WRITE
+void cg_print(CodeGen *code_gen);
+// Vyberie a vypíše hodnotu zo zásobníka a vypíše "()"
+void cg_print_unit(CodeGen *code_gen);
+// Prečíta riadok a vloží ho na zásobník
+void cg_read_line(CodeGen *code_gen);
+// Prečíta int a vloží ho na zásobník
+void cg_read_int(CodeGen *code_gen);
+// Prečíta double a vloží ho na zásobník
+void cg_read_double(CodeGen *code_gen);
+// Prevedie int na string
+void cg_to_str_int(CodeGen *code_gen);
+// Prevedie double na string
+void cg_to_str_float(CodeGen *code_gen);
+// Nahradí hodnotu reťazcom
+void cg_to_str_unit(CodeGen *code_gen);
+// Odsekne desatinnú časť
+void cg_to_int(CodeGen *code_gen);
+// Zistí dĺžku reťazca
+void cg_str_length(CodeGen *code_gen);
+// Prevedie na jednoznakový reťazec s daným ASCII kódom
+void cg_char(CodeGen *code_gen);
+// ASCII kód znaku na indexe i, alebo -1, vkladá výsledok na argumenty s a i na
+// zásobník
+void cg_ord(CodeGen *code_gen);
+// Vystrihne časť reťazca, ak indexy nedávajú zmysel dá chybu 40
+void cg_substr(CodeGen *code_gen);
+
 #endif // CODEGEN_H
