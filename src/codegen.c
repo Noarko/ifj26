@@ -74,6 +74,11 @@ void cg_function_start(CodeGen *code_gen, const char *name) {
   fprintf(code_gen->out, "PUSHFRAME\n");
   fprintf(code_gen->out, "DEFVAR LF@%%left\n");
   fprintf(code_gen->out, "DEFVAR LF@%%right\n");
+  fprintf(code_gen->out, "DEFVAR LF@%%str\n");
+  fprintf(code_gen->out, "DEFVAR LF@%%start\n");
+  fprintf(code_gen->out, "DEFVAR LF@%%end\n");
+  fprintf(code_gen->out, "DEFVAR LF@%%len\n");
+  fprintf(code_gen->out, "DEFVAR LF@%%cond\n");
 }
 // Implementácia codegen.h
 void cg_function_end(CodeGen *code_gen) {
@@ -278,3 +283,31 @@ void cg_str_length(CodeGen *code_gen) {
 }
 // Implementácia codegen.h
 void cg_char(CodeGen *code_gen) { fprintf(code_gen->out, "INT2CHARS\n"); }
+// Implementácia codegen.h
+void cg_ord(CodeGen *code_gen) {
+  int id = cg_new_label_id(code_gen);
+  fprintf(code_gen->out, "POPS LF@%%start\n");
+  fprintf(code_gen->out, "POPS LF@%%str\n");
+  fprintf(code_gen->out, "STRLEN LF@%%len LF@%%str\n");
+
+  fprintf(code_gen->out, "LT LF@%%cond LF@%%start int@0\n");
+  fprintf(code_gen->out, "JUMPIFEQ ");
+  cg_label_name(code_gen, "ord", id, "out");
+  fprintf(code_gen->out, " LF@%%cond bool@true\n");
+
+  fprintf(code_gen->out, "LT LF@%%cond LF@%%start LF@%%len\n");
+  fprintf(code_gen->out, "JUMPIFEQ ");
+  cg_label_name(code_gen, "ord", id, "out");
+  fprintf(code_gen->out, " LF@%%cond bool@false\n");
+
+  fprintf(code_gen->out, "STRI2INT LF@%%cond LF@%%str LF@%%start\n");
+  fprintf(code_gen->out, "PUSHS LF@%%cond\n");
+  fprintf(code_gen->out, "JUMP ");
+  cg_label_name(code_gen, "ord", id, "end");
+  fprintf(code_gen->out, "\nLABEL ");
+  cg_label_name(code_gen, "ord", id, "out");
+  fprintf(code_gen->out, "\nPUSHS int@-1\n");
+  fprintf(code_gen->out, "LABEL ");
+  cg_label_name(code_gen, "ord", id, "end");
+  fprintf(code_gen->out, "\n");
+}

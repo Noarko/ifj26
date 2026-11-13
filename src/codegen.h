@@ -123,5 +123,7 @@ void cg_to_int(CodeGen *code_gen);
 void cg_str_length(CodeGen *code_gen);
 // Prevedie na jednoznakový reťazec s daným ASCII kódom
 void cg_char(CodeGen *code_gen);
-
+// ASCII kód znaku na indexe i, alebo -1, vkladá výsledok na argumenty s a i na
+// zásobník
+void cg_ord(CodeGen *code_gen);
 #endif // CODEGEN_H
