@@ -13,15 +13,11 @@
 #include <stdlib.h>
 #include <string.h>
 
-typedef struct {
-  ParserTokenSource next;
-  void *context;
-  ParserToken current;
-} Parser;
+typedef TokenStream Parser;
 
 /** Reads one token and propagates any error from the source. */
 static ErrorCode advance(Parser *parser) {
-  return parser->next(parser->context, &parser->current);
+  return token_stream_advance(parser);
 }
 
 /** Checks the lookahead and advances only if it matches. */
@@ -154,23 +150,36 @@ static ErrorCode parse_function_header(Parser *parser,
   return parser->current.kind == PARSER_TOKEN_EQUAL ? ERR_OK : ERR_SYNTAX;
 }
 
-/** Builds the header transactionally, freeing partial data on failure. */
-ErrorCode parser_parse_prefix(ParserTokenSource next, void *context,
-                              AstFunctionHeader *out) {
-  if (next == NULL || out == NULL)
+/** Builds a header while retaining the shared lookahead for the next stage. */
+ErrorCode parser_parse_prefix_stream(TokenStream *parser,
+                                     AstFunctionHeader *out) {
+  if (parser == NULL || out == NULL || parser->next == NULL)
     return ERR_INTERNAL;
-  Parser parser = {.next = next, .context = context};
+  if (parser->error != ERR_OK)
+    return parser->error;
+  if (!parser->started)
+    return ERR_INTERNAL;
   AstFunctionHeader header = {0};
 
-  ErrorCode error = advance(&parser);
+  ErrorCode error = parse_prolog(parser);
   if (error == ERR_OK)
-    error = parse_prolog(&parser);
-  if (error == ERR_OK)
-    error = parse_function_header(&parser, &header);
+    error = parse_function_header(parser, &header);
   if (error != ERR_OK) {
     ast_function_header_free(&header);
     return error;
   }
   *out = header;
   return ERR_OK;
+}
+
+/** Preserves the source-callback API of the first parser milestone. */
+ErrorCode parser_parse_prefix(ParserTokenSource next, void *context,
+                              AstFunctionHeader *out) {
+  if (next == NULL || out == NULL)
+    return ERR_INTERNAL;
+  TokenStream stream;
+  ErrorCode error = token_stream_init(&stream, next, context);
+  if (error != ERR_OK)
+    return error;
+  return parser_parse_prefix_stream(&stream, out);
 }

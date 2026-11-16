@@ -13,8 +13,8 @@
 
 #include "parser.h"
 
-#define TOKEN(kind) {PARSER_TOKEN_##kind, NULL, false}
-#define IDENT(text) {PARSER_TOKEN_IDENTIFIER, text, false}
+#define TOKEN(name) {.kind = PARSER_TOKEN_##name}
+#define IDENT(name) {.kind = PARSER_TOKEN_IDENTIFIER, .text = name}
 #define PROLOG IDENT("ifj26"), TOKEN(DOT), TOKEN(STAR), TOKEN(EOL)
 #define ARRAY_LEN(array) (sizeof(array) / sizeof((array)[0]))
 
@@ -65,13 +65,20 @@ static void parses_main_header_without_reading_body(void) {
 static void
 keeps_ordered_parameters_and_accepts_multiline_trailing_comma(void) {
   const ParserToken tokens[] = {
-      TOKEN(IMPORT), PROLOG,
-      TOKEN(DEF),    IDENT("combine"),
-      TOKEN(LPAREN), IDENT("left"),
-      TOKEN(COLON),  TOKEN(INT),
-      TOKEN(COMMA),  IDENT("tag"),
-      TOKEN(COLON),  TOKEN(STRING),
-      TOKEN(COMMA),  {PARSER_TOKEN_RPAREN, NULL, true},
+      TOKEN(IMPORT),
+      PROLOG,
+      TOKEN(DEF),
+      IDENT("combine"),
+      TOKEN(LPAREN),
+      IDENT("left"),
+      TOKEN(COLON),
+      TOKEN(INT),
+      TOKEN(COMMA),
+      IDENT("tag"),
+      TOKEN(COLON),
+      TOKEN(STRING),
+      TOKEN(COMMA),
+      {.kind = PARSER_TOKEN_RPAREN, .preceded_by_line_break = true},
       TOKEN(EQUAL)};
   Fixture fixture = {.tokens = tokens, .count = ARRAY_LEN(tokens)};
   AstFunctionHeader header = {0};
