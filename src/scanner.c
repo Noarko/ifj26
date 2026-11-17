@@ -13,6 +13,7 @@
 #include <limits.h>
 #include <stdint.h>
 #include <stdlib.h>
+#include <string.h>
 
 /** Initializes storage; the caller keeps ownership of input. */
 ErrorCode scanner_init(Scanner *scanner, FILE *input) {
@@ -92,43 +93,512 @@ ErrorCode scanner_text_append(Scanner *scanner, int ch) {
   return ERR_OK;
 }
 
-/** TODO (člen 1): whitespace, indentation and comments.
+bool is_digit(int c) { return c >= '0' && c <= '9'; }
+bool is_letter(int c) {
+  return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+}
+bool is_id_char(int c) { return is_letter(c) || is_digit(c) || c == '_'; }
+
+ErrorCode take_append(Scanner *scanner) {
+  int ch;
+  ErrorCode error = scanner_take(scanner, &ch);
+  if (error != ERR_OK)
+    return error;
+  return scanner_text_append(scanner, ch);
+}
+
+ErrorCode skip_char(Scanner *scanner) {
+  int ch;
+  return scanner_take(scanner, &ch);
+}
+
+ErrorCode finish(Scanner *scanner, Token *out, TokenKind kind) {
+  out->kind = kind;
+  scanner->at_line_start = false;
+  scanner->line_break_pending = false;
+  return ERR_OK;
+}
+
+ErrorCode peek_two(Scanner *scanner, int *a, int *b) {
+  ErrorCode error = scanner_peek(scanner, 0, a);
+  if (error != ERR_OK)
+    return error;
+  return scanner_peek(scanner, 1, b);
+}
+
+ErrorCode skip_block_comment(Scanner *scanner, bool *had_newline) {
+  ErrorCode error = skip_char(scanner); /* '/' */
+  if (error == ERR_OK)
+    error = skip_char(scanner); /* '*' */
+  if (error != ERR_OK)
+    return error;
+  scanner->comment_depth = 1;
+  while (scanner->comment_depth > 0) {
+    int a, b;
+    error = peek_two(scanner, &a, &b);
+    if (error != ERR_OK)
+      return error;
+    if (a == EOF)
+      return ERR_LEXICAL; /* neukonceny komentar */
+    if (a == '/' && b == '*') {
+      scanner->comment_depth++;
+      skip_char(scanner);
+      error = skip_char(scanner);
+    } else if (a == '*' && b == '/') {
+      scanner->comment_depth--;
+      skip_char(scanner);
+      error = skip_char(scanner);
+    } else {
+      if (a == '\n') {
+        *had_newline = true;
+        scanner->line_break_pending = true;
+      }
+      error = skip_char(scanner);
+    }
+    if (error != ERR_OK)
+      return error;
+  }
+  return ERR_OK;
+}
+
+ErrorCode measure_indentation(Scanner *scanner, size_t *indent) {
+  size_t spaces = 0;
+  bool tab = false;
+  int a, b;
+  for (;;) {
+    ErrorCode error = scanner_peek(scanner, 0, &a);
+    if (error != ERR_OK)
+      return error;
+    if (a == ' ')
+      spaces++;
+    else if (a == '\t')
+      tab = true;
+    else if (a != '\r')
+      break;
+    error = skip_char(scanner);
+    if (error != ERR_OK)
+      return error;
+  }
+  ErrorCode error = peek_two(scanner, &a, &b);
+  if (error != ERR_OK)
+    return error;
+  bool empty = a == '\n' || a == EOF || (a == '/' && (b == '/' || b == '*'));
+  if (tab && !empty)
+    return ERR_LEXICAL;
+  *indent = spaces;
+  return ERR_OK;
+}
+
+/** Whitespace, indentation and comments.
  * Set ready for a completed EOL token; otherwise stop before the next lexeme.
- * Maintain comment_depth for nesting and line_break_pending for physical LF. */
+ * EOL sa vracia len na konci neprazdneho logickeho riadku mimo zatvoriek. */
 static ErrorCode scan_layout(Scanner *scanner, Token *out, bool *ready) {
-  (void)scanner;
-  (void)out;
   *ready = false;
-  return ERR_INTERNAL;
+  bool must_end = false;
+  for (;;) {
+    ErrorCode error;
+    int a, b;
+    if (scanner->column == 1) {
+      size_t indent;
+      error = measure_indentation(scanner, &indent);
+      if (error != ERR_OK)
+        return error;
+      int first, second;
+      error = peek_two(scanner, &first, &second);
+      if (error != ERR_OK)
+        return error;
+      bool real_token = first != '\n' && first != EOF &&
+                        !(first == '/' && (second == '/' || second == '*'));
+      if (scanner->parenthesis_depth == 0)
+        scanner->logical_indentation = indent;
+      else if (real_token && first != ')' &&
+               indent <= scanner->logical_indentation)
+        return ERR_LEXICAL;
+    }
+    error = peek_two(scanner, &a, &b);
+    if (error != ERR_OK)
+      return error;
+
+    if (a == ' ' || a == '\t' || a == '\r') {
+      error = skip_char(scanner);
+    } else if (a == '/' && b == '/') {
+      while (a != '\n' && a != EOF) {
+        error = skip_char(scanner);
+        if (error != ERR_OK)
+          return error;
+        error = scanner_peek(scanner, 0, &a);
+        if (error != ERR_OK)
+          return error;
+      }
+    } else if (a == '/' && b == '*') {
+      bool had_newline = false;
+      error = skip_block_comment(scanner, &had_newline);
+      if (had_newline && scanner->parenthesis_depth == 0)
+        must_end = true;
+    } else if (a == '\n') {
+      size_t line = scanner->line, column = scanner->column;
+      error = skip_char(scanner);
+      if (error != ERR_OK)
+        return error;
+      scanner->line_break_pending = true;
+      if (scanner->parenthesis_depth == 0 && !scanner->at_line_start) {
+        *out = (Token){.kind = TOKEN_EOL,
+                       .line = line,
+                       .column = column,
+                       .indentation = scanner->logical_indentation};
+        scanner->at_line_start = true;
+        *ready = true;
+        return ERR_OK;
+      }
+      must_end = false;
+    } else if (a == EOF) {
+      if (scanner->parenthesis_depth == 0 && !scanner->at_line_start) {
+        *out = (Token){.kind = TOKEN_EOL,
+                       .line = scanner->line,
+                       .column = scanner->column,
+                       .indentation = scanner->logical_indentation};
+        scanner->at_line_start = true;
+        *ready = true;
+      }
+      return ERR_OK;
+    } else {
+      return must_end ? ERR_LEXICAL : ERR_OK;
+    }
+    if (error != ERR_OK)
+      return error;
+  }
 }
 
-/** TODO (člen 1): identifiers, keywords and interpolation prefixes. */
+/* identifiers, keywords */
+typedef struct {
+  const char *word;
+  TokenKind kind;
+} Keyword;
+
+const Keyword keywords[] = {
+    {"import", TOKEN_IMPORT},   {"def", TOKEN_DEF},
+    {"val", TOKEN_VAL},         {"var", TOKEN_VAR},
+    {"if", TOKEN_IF},           {"then", TOKEN_THEN},
+    {"else", TOKEN_ELSE},       {"while", TOKEN_WHILE},
+    {"do", TOKEN_DO},           {"return", TOKEN_RETURN},
+    {"Int", TOKEN_INT},         {"Double", TOKEN_DOUBLE},
+    {"String", TOKEN_STRING},   {"Unit", TOKEN_UNIT},
+    {"Boolean", TOKEN_BOOLEAN},
+};
+
+const char *const unsupported[] = {"case", "class", "extension", "for",
+                                   "List", "match", "type"};
+/* [A-Za-z_][A-Za-z0-9_]*/
 static ErrorCode scan_identifier(Scanner *scanner, Token *out) {
-  (void)scanner;
-  (void)out;
-  return ERR_INTERNAL;
+  int ch;
+  ErrorCode error = scanner_peek(scanner, 0, &ch);
+  while (error == ERR_OK && is_id_char(ch)) {
+    error = take_append(scanner);
+    if (error == ERR_OK)
+      error = scanner_peek(scanner, 0, &ch);
+  }
+  if (error != ERR_OK)
+    return error;
+  if (strcmp(scanner->text, "_") == 0)
+    return ERR_LEXICAL; /* za '_' musi nasledovat znak*/
+  out->text = scanner->text;
+  for (size_t i = 0; i < sizeof keywords / sizeof keywords[0]; i++) {
+    if (strcmp(scanner->text, keywords[i].word) == 0)
+      return finish(scanner, out, keywords[i].kind);
+  }
+  if (strcmp(scanner->text, "true") == 0 ||
+      strcmp(scanner->text, "false") == 0) {
+    out->value.boolean = scanner->text[0] == 't';
+    return finish(scanner, out, TOKEN_BOOLEAN_LITERAL);
+  }
+  for (size_t i = 0; i < sizeof unsupported / sizeof unsupported[0]; ++i) {
+    if (strcmp(scanner->text, unsupported[i]) == 0)
+      return ERR_SYNTAX;
+  }
+  return finish(scanner, out, TOKEN_IDENTIFIER);
 }
 
-/** TODO (člen 1): numeric automaton, suffixes and conversion to token values.
- */
+/* cisla */
+ErrorCode read_digits(Scanner *scanner) {
+  int ch;
+  ErrorCode error = scanner_peek(scanner, 0, &ch);
+  if (error != ERR_OK)
+    return error;
+  if (!is_digit(ch))
+    return ERR_LEXICAL;
+  for (;;) {
+    error = scanner_peek(scanner, 0, &ch);
+    if (error != ERR_OK)
+      return error;
+    if (is_digit(ch)) {
+      error = take_append(scanner);
+    } else if (ch == '_') {
+      while (error == ERR_OK && ch == '_') {
+        error = skip_char(scanner);
+        if (error == ERR_OK)
+          error = scanner_peek(scanner, 0, &ch);
+      }
+      if (error == ERR_OK && !is_digit(ch))
+        return ERR_LEXICAL;
+    } else {
+      return ERR_OK;
+    }
+    if (error != ERR_OK)
+      return error;
+  }
+}
+
 static ErrorCode scan_number(Scanner *scanner, Token *out) {
-  (void)scanner;
-  (void)out;
-  return ERR_INTERNAL;
+  bool is_double = false;
+  int ch, next;
+  ErrorCode error = scanner_peek(scanner, 0, &ch);
+  if (error != ERR_OK)
+    return error;
+  if (ch != '.') { /* cela cast; pri .5 nie je*/
+    error = read_digits(scanner);
+    if (error != ERR_OK)
+      return error;
+  }
+  bool leading_zero = scanner->text_length > 1 && scanner->text[0] == '0';
+  error = peek_two(scanner, &ch, &next);
+  if (error != ERR_OK)
+    return error;
+  if (ch == '.' && is_digit(next)) { /* desatinna cast */
+    is_double = true;
+    error = take_append(scanner);
+    if (error == ERR_OK)
+      error = read_digits(scanner);
+    if (error != ERR_OK)
+      return error;
+    error = peek_two(scanner, &ch, &next);
+    if (error != ERR_OK)
+      return error;
+  }
+  if ((ch == 'e' || ch == 'E') &&
+      (is_digit(next) || next == '+' || next == '-')) { /* exponent */
+    is_double = true;
+    error = take_append(scanner);
+    if (error == ERR_OK && (next == '+' || next == '-'))
+      error = take_append(scanner);
+    if (error == ERR_OK)
+      error = read_digits(scanner);
+    if (error != ERR_OK)
+      return error;
+    error = peek_two(scanner, &ch, &next);
+    if (error != ERR_OK)
+      return error;
+  }
+  if ((ch == 'd' || ch == 'D') && !is_id_char(next)) { /* double */
+    is_double = true;
+    error = skip_char(scanner);
+    if (error != ERR_OK)
+      return error;
+  }
+  out->text = scanner->text;
+  if (is_double) {
+    out->value.decimal = strtod(scanner->text, NULL);
+    return finish(scanner, out, TOKEN_DOUBLE_LITERAL);
+  }
+  if (leading_zero)
+    return ERR_LEXICAL;
+  long long value = 0;
+  for (size_t i = 0; i < scanner->text_length; ++i) {
+    int digit = scanner->text[i] - '0';
+    if (value > (LLONG_MAX - digit) / 10)
+      return ERR_LEXICAL;
+    value = value * 10 + digit;
+  }
+  out->value.integer = value;
+  return finish(scanner, out, TOKEN_INTEGER_LITERAL);
+}
+ErrorCode read_escape(Scanner *scanner) {
+  int ch;
+  ErrorCode error = scanner_take(scanner, &ch);
+  if (error != ERR_OK)
+    return error;
+  switch (ch) {
+  case 'n':
+    ch = '\n';
+    break;
+  case 'r':
+    ch = '\r';
+    break;
+  case 't':
+    ch = '\t';
+    break;
+  case '\\':
+  case '"':
+    break;
+  default:
+    return ERR_LEXICAL;
+  }
+  return scanner_text_append(scanner, ch);
 }
 
-/** TODO (člen 1): ordinary/multiline strings, escapes and decoded text. */
+/* */
 static ErrorCode scan_string(Scanner *scanner, Token *out) {
-  (void)scanner;
-  (void)out;
-  return ERR_INTERNAL;
+  int ch;
+  ErrorCode error = skip_char(scanner); /* " */
+  if (error == ERR_OK)
+    error = scanner_peek(scanner, 0, &ch);
+  if (error != ERR_OK)
+    return error;
+  bool multiline = false;
+  if (ch == '"') { /* "" alebo """ */
+    error = skip_char(scanner);
+    if (error == ERR_OK)
+      error = scanner_peek(scanner, 0, &ch);
+    if (error != ERR_OK)
+      return error;
+    if (ch == '"') {
+      multiline = true;
+      error = skip_char(scanner);
+    } else { /* prazdny retazec */
+      out->text = scanner->text;
+      return finish(scanner, out, TOKEN_STRING_LITERAL);
+    }
+    if (error != ERR_OK)
+      return error;
+  }
+  for (;;) {
+    error = scanner_peek(scanner, 0, &ch);
+    if (error != ERR_OK)
+      return error;
+    if (ch == EOF)
+      return ERR_LEXICAL; /* neukonceny retazec */
+    if (ch > 127)
+      return ERR_LEXICAL;
+    if (multiline) {
+      if (ch == '"') {
+        size_t run = 0;
+        while (ch == '"') {
+          error = skip_char(scanner);
+          if (error == ERR_OK)
+            error = scanner_peek(scanner, 0, &ch);
+          if (error != ERR_OK)
+            return error;
+          run++;
+        }
+        size_t content = run >= 3 ? run - 3 : run;
+        for (size_t i = 0; i < content && error == ERR_OK; ++i) {
+          error = scanner_text_append(scanner, '"');
+        }
+        if (error != ERR_OK)
+          return error;
+        if (run >= 3)
+          break;
+      } else {
+        error = take_append(scanner);
+        if (error != ERR_OK)
+          return error;
+      }
+    } else if (ch == '"') {
+      error = skip_char(scanner);
+      if (error != ERR_OK)
+        return error;
+      break;
+    } else if (ch == '\\') {
+      error = skip_char(scanner);
+      if (error == ERR_OK)
+        error = read_escape(scanner);
+      if (error != ERR_OK)
+        return error;
+    } else if (ch == '\n' || ch == '\r' || (ch < 32 && ch != '\t')) {
+      return ERR_LEXICAL;
+    } else {
+      error = take_append(scanner);
+      if (error != ERR_OK)
+        return error;
+    }
+  }
+  out->text = scanner->text;
+  return finish(scanner, out, TOKEN_STRING_LITERAL);
 }
 
-/** TODO (člen 1): punctuation, compound operators, @main and unknown bytes. */
+/* operatory a oddelovace */
+/* ak je dalsi znak `expected`, zje ho a vrati `with`, inak `without`. */
+ErrorCode pair(Scanner *scanner, Token *out, int expected, TokenKind with,
+               TokenKind without) {
+  int ch;
+  ErrorCode error = scanner_peek(scanner, 0, &ch);
+  if (error != ERR_OK)
+    return error;
+  if (ch == expected) {
+    error = skip_char(scanner);
+    if (error != ERR_OK)
+      return error;
+    return finish(scanner, out, with);
+  }
+  return finish(scanner, out, without);
+}
+
 static ErrorCode scan_operator(Scanner *scanner, Token *out) {
-  (void)scanner;
-  (void)out;
-  return ERR_INTERNAL;
+  int ch;
+  ErrorCode error = scanner_take(scanner, &ch);
+  if (error != ERR_OK)
+    return error;
+  switch (ch) {
+  case '.':
+    return finish(scanner, out, TOKEN_DOT);
+  case '*':
+    return finish(scanner, out, TOKEN_STAR);
+  case ':':
+    return finish(scanner, out, TOKEN_COLON);
+  case ',':
+    return finish(scanner, out, TOKEN_COMMA);
+  case ';':
+    return finish(scanner, out, TOKEN_SEMICOLON);
+  case '+':
+    return finish(scanner, out, TOKEN_PLUS);
+  case '-':
+    return finish(scanner, out, TOKEN_MINUS);
+  case '/':
+    return finish(scanner, out, TOKEN_SLASH);
+  case '(':
+    scanner->parenthesis_depth++;
+    return finish(scanner, out, TOKEN_LPAREN);
+  case ')':
+    if (scanner->parenthesis_depth > 0)
+      scanner->parenthesis_depth--;
+    return finish(scanner, out, TOKEN_RPAREN);
+  case '=':
+    return pair(scanner, out, '=', TOKEN_EQUAL_EQUAL, TOKEN_EQUAL);
+  case '<':
+    return pair(scanner, out, '=', TOKEN_LESS_EQUAL, TOKEN_LESS);
+  case '>':
+    return pair(scanner, out, '=', TOKEN_GREATER_EQUAL, TOKEN_GREATER);
+  case '!':
+    return pair(scanner, out, '=', TOKEN_NOT_EQUAL, TOKEN_NOT);
+  case '&':
+  case '|': {
+    int next;
+    error = scanner_peek(scanner, 0, &next);
+    if (error != ERR_OK)
+      return error;
+    if (next != ch)
+      return ERR_LEXICAL;
+    error = skip_char(scanner);
+    if (error != ERR_OK)
+      return error;
+    return finish(scanner, out, ch == '&' ? TOKEN_AND : TOKEN_OR);
+  }
+  case '@': {
+    int next;
+    error = scanner_peek(scanner, 0, &next);
+    while (error == ERR_OK && is_id_char(next)) {
+      error = take_append(scanner);
+      if (error == ERR_OK)
+        error = scanner_peek(scanner, 0, &next);
+    }
+    if (error != ERR_OK)
+      return error;
+    if (strcmp(scanner->text, "main") != 0)
+      return ERR_LEXICAL;
+    return finish(scanner, out, TOKEN_MAIN);
+  }
+  default:
+    return ERR_LEXICAL; /* neznamy znak */
+  }
 }
 
 /** Entry point for the team's automaton, matching the shared TokenSource. */
