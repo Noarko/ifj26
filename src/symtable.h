@@ -11,6 +11,17 @@
 #ifndef SYMTABLE_H
 #define SYMTABLE_H
 
-// TODO (člen 3): rozhraní modulu.
+typedef struct tdata{
+    //data pre uzly
+} TData;
+
+typedef char *TKey; 
+
+//struktura na uschovu ukazatela na konkretny strom (na root)
+
+
+
+
+
 
 #endif // SYMTABLE_H
