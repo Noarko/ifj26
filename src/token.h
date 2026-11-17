@@ -3,6 +3,9 @@
  * Soubor: token.h
  * Popis: Společné tokeny a kurzor pro scanner, parser a analyzátor výrazů.
  * Autoři: TODO jméno (xlogin00)
+ *
+ * Kostra souboru vygenerována AI (Claude), prompt: "priprav kostru
+ * repozitára pre projekt IFJ26 s modulmi podľa rozdelenia práce".
  */
 
 #ifndef TOKEN_H
@@ -80,20 +83,34 @@ typedef struct {
  * On failure, the caller must ignore *out and propagate the error. */
 typedef ErrorCode (*TokenSource)(void *context, Token *out);
 
-/** One shared lookahead. The parser and expr must advance this same cursor. */
+/** Jeden společný proud pro parser i expr. current je aktuální token.
+ * peek dovolí nahlédnout ještě o jeden token dopředu bez posunutí current. */
 typedef struct {
   TokenSource next;
   void *context;
   Token current;
+  Token lookahead;
+  bool has_lookahead;
+  /** Jen při peek: vlastní kopie textu current, aby jej zdroj nepřepsal. */
+  char *saved_text;
   ErrorCode error;
   bool started;
 } TokenStream;
 
-/** Initializes the stream and reads the first lookahead token. */
+/** Inicializuje nový proud a načte první token do current. */
 ErrorCode token_stream_init(TokenStream *stream, TokenSource next,
                             void *context);
 
-/** Reads the next token; EOF and source errors remain stable. */
+/** Posune current. Uložený lookahead použije dříve než další čtení zdroje.
+ * EOF i chyba jsou trvalé: další volání už ze zdroje nic nečtou. */
 ErrorCode token_stream_advance(TokenStream *stream);
+
+/** Vrátí druh následujícího tokenu, current zůstane beze změny. Opakovaný
+ * peek nečte znovu. Text current je platný i po peek, až do dalšího advance. */
+ErrorCode token_stream_peek(TokenStream *stream, TokenKind *out);
+
+/** Uvolní případnou kopii textu z peek a vynuluje proud. Zdroj nevlastní.
+ * Volá ten, kdo proud inicializoval; expr jej pouze používá. */
+void token_stream_destroy(TokenStream *stream);
 
 #endif // TOKEN_H
