@@ -6,6 +6,7 @@
  *
  * Kostra souboru vygenerována AI (Claude), prompt: "priprav kostru
  * repozitára pre projekt IFJ26 s modulmi podľa rozdelenia práce".
+ * AI (Codex), prompt: "Přidej do AST NOT, AND a OR, ať expr projde překladem."
  */
 
 #include "ast.h"
@@ -113,7 +114,7 @@ AstExpr *ast_expr_call(const char *name) {
 
 /** Převezme operand, ale samotnou operaci nevyhodnocuje. */
 AstExpr *ast_expr_unary(AstOperator op, AstExpr *operand) {
-  if (operand == NULL || op != AST_OP_NEGATE) {
+  if (operand == NULL || (op != AST_OP_NEGATE && op != AST_OP_NOT)) {
     return NULL;
   }
   AstExpr *expression = new_expression(AST_EXPR_UNARY);
@@ -128,7 +129,7 @@ AstExpr *ast_expr_unary(AstOperator op, AstExpr *operand) {
  */
 AstExpr *ast_expr_binary(AstOperator op, AstExpr *left, AstExpr *right) {
   if (left == NULL || right == NULL || left == right || op < AST_OP_ADD ||
-      op > AST_OP_NOT_EQUAL) {
+      op > AST_OP_OR) {
     return NULL;
   }
   AstExpr *expression = new_expression(AST_EXPR_BINARY);

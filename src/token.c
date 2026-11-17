@@ -2,7 +2,7 @@
  * Projekt: Implementace překladače imperativního jazyka IFJ26
  * Soubor: token.c
  * Popis: Sdílený kurzor nad zdrojem tokenů.
- * Autoři: TODO jméno (xlogin00)
+ * Autoři: Marek Drábek (xdrabem00)
  *
  * Kostra souboru vygenerována AI (Claude), prompt: "priprav kostru
  * repozitára pre projekt IFJ26 s modulmi podľa rozdelenia práce".

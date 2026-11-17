@@ -6,6 +6,7 @@
  *
  * Kostra souboru vygenerována AI (Claude), prompt: "priprav kostru
  * repozitára pre projekt IFJ26 s modulmi podľa rozdelenia práce".
+ * AI (Codex), prompt: "Přidej do AST NOT, AND a OR, ať expr projde překladem."
  */
 
 #ifndef AST_H
@@ -58,6 +59,9 @@ typedef enum {
   AST_OP_GREATER_EQUAL,
   AST_OP_EQUAL,
   AST_OP_NOT_EQUAL,
+  AST_OP_AND,
+  AST_OP_OR,
+  AST_OP_NOT,
 } AstOperator;
 
 struct AstExprArgument {
@@ -108,7 +112,8 @@ AstExpr *ast_expr_string(const char *value);
 AstExpr *ast_expr_identifier(const char *name);
 AstExpr *ast_expr_call(const char *name);
 
-/** Rodič přebírá vlastnictví potomků jen při úspěchu. */
+/** Rodič přebírá vlastnictví potomků jen při úspěchu.
+ * Unární operátory jsou AST_OP_NEGATE a AST_OP_NOT, ostatní jsou binární. */
 AstExpr *ast_expr_unary(AstOperator op, AstExpr *operand);
 AstExpr *ast_expr_binary(AstOperator op, AstExpr *left, AstExpr *right);
 
