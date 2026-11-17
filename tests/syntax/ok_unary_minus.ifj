@@ -1,0 +1,5 @@
+import ifj26.*
+@main def m(): Unit =
+  val x = -(1 + 2) * 3
+  val y = 1 - -2
+  print(x)
