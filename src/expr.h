@@ -54,8 +54,8 @@ void expr_stack_destroy(ExprStack *stack);
  * If advancing fails, the shifted item remains owned by the stack. */
 ErrorCode expr_shift(TokenStream *stream, ExprStack *stack);
 
-/** TODO (člen 1): recognize and reduce a handle according to the team's rules.
- */
+/** Reduces the top of the stack: E -> ( E ), E -> ( ), E -> op E, E -> E op E.
+ * ERR_SYNTAX (stack unchanged) if the top does not form such a pattern. */
 ErrorCode expr_reduce(ExprStack *stack);
 
 /** Parses an expression starting at stream->current and produces an owned AST.
@@ -65,9 +65,10 @@ ErrorCode expr_reduce(ExprStack *stack);
  * unconsumed in stream->current. Parentheses inside the expression are
  * consumed. Copy borrowed token text before advancing if the resulting AST
  * retains it.
- * TODO: implement precedence analysis; the current skeleton returns
- * ERR_INTERNAL. The caller supplies *out == NULL; no partial AST is returned on
- * failure. */
+ * Syntax errors give ERR_SYNTAX (e.g. missing operand, a < b < c); lexical
+ * errors from the scanner are propagated. The caller supplies *out == NULL;
+ * no partial AST is returned on failure. Function calls (FUNEXP) are left to
+ * the parser. */
 ErrorCode expr_parse(TokenStream *stream, AstExpr **out);
 
 #endif // EXPR_H
