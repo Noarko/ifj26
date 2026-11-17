@@ -29,7 +29,6 @@ typedef struct {
   size_t logical_indentation;
   bool at_line_start;
   bool line_break_pending;
-  // TODO (člen 1): maintain layout/comment fields while recognizing tokens.
 } Scanner;
 
 /** Initializes a fresh or destroyed scanner without consuming input. */
@@ -47,10 +46,7 @@ void scanner_text_clear(Scanner *scanner);
 /** Appends a byte and terminating NUL, growing the buffer as needed. */
 ErrorCode scanner_text_append(Scanner *scanner, int ch);
 
-/** TokenSource adapter: context points to Scanner.
- * TODO: implement lexical analysis. Until then returns ERR_INTERNAL, not EOF.
- * Return TOKEN_EOL only for logical endings; retain physical LF in metadata.
- * Names and decoded strings may borrow scanner->text until the next call. */
+/** TokenSource adapter: context points to Scanner.*/
 ErrorCode scanner_next(void *context, Token *out);
 
 /** Releases scanner-owned buffers, but leaves the input stream open. */
