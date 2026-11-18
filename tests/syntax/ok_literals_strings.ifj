@@ -1,0 +1,6 @@
+import ifj26.*
+@main def m(): Unit =
+  val a = 1_000 + 3.14 * .5 - 1e5 + 2E-3d + 0
+  val s = """ab\n"c"""
+  val t = "x\ty\"z"
+  print(a); print(s)
