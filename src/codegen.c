@@ -39,6 +39,7 @@ void cg_init(CodeGen *code_gen, FILE *out) {
   code_gen->counter_scope = 0;
   code_gen->current_scope = 0;
   code_gen->returns_unit = false;
+  code_gen->program = NULL;
 }
 // Implementácia codegen.h
 void cg_set_function(CodeGen *code_gen, const char *name) {
@@ -443,7 +444,19 @@ static AstType cg_type(const AstExpr *expr) {
     return expr->type;
   }
 }
-
+// Nájde hlavičku používateľskej funkcie podľa mena, pri vstavaných funkciách
+// vráti NULL.
+static const AstFunctionHeader *cg_find_function(CodeGen *code_gen,
+                                                 const char *name) {
+  if (code_gen->program == NULL)
+    return NULL;
+  for (const AstFunction *f = code_gen->program->functions; f != NULL;
+       f = f->next) {
+    if (strcmp(f->header.name, name) == 0)
+      return &f->header;
+  }
+  return NULL;
+}
 // Vloží argumenty na zásobník zľava doprava a zavolá vstavanú alebo vlastnú
 // funkciu
 static void cg_call_expr(CodeGen *code_gen, const AstExpr *expr) {
@@ -452,9 +465,20 @@ static void cg_call_expr(CodeGen *code_gen, const AstExpr *expr) {
   if (expr->as.call.arguments != NULL)
     first = cg_type(expr->as.call.arguments->expression);
 
+  const AstFunctionHeader *callee = cg_find_function(code_gen, name);
+  const AstParameter *param = callee != NULL ? callee->parameters : NULL;
   for (const AstExprArgument *a = expr->as.call.arguments; a != NULL;
-       a = a->next)
+       a = a->next) {
     cg_expr(code_gen, a->expression);
+    // Ak má parameter volanej funkcie typ Double a argument je Int, hodnota sa
+    // prevedie na Double.
+    if (param != NULL) {
+      if (param->type == AST_TYPE_DOUBLE &&
+          cg_type(a->expression) == AST_TYPE_INT)
+        cg_int_to_float(code_gen);
+      param = param->next;
+    }
+  }
 
   if (strcmp(name, "print") == 0) {
     if (first == AST_TYPE_UNIT)
@@ -718,6 +742,7 @@ static void cg_function(CodeGen *code_gen, const AstFunction *function) {
 // Implementácia codegen.h
 void cg_program(CodeGen *code_gen, const AstProgram *program) {
   const char *main_name = "";
+  code_gen->program = program;
   for (const AstFunction *f = program->functions; f != NULL; f = f->next) {
     if (f->header.is_main)
       main_name = f->header.name;

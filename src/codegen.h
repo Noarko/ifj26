@@ -38,6 +38,7 @@ typedef struct {
   int counter_scope;
   int current_scope;
   bool returns_unit;
+  const AstProgram *program;
 } CodeGen;
 // Kontext generátora sa inicializuje a výstup pôjde na out
 void cg_init(CodeGen *code_gen, FILE *out);
