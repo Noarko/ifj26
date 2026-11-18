@@ -27,8 +27,8 @@ typedef struct tnode {
 //BalanceCheck -
 //GetNodeHeight -
 //SearchNode
-//RotateR
-//RotateL
+//RotateR -
+//RotateL -
 //FreeTree
 
 //CREATE NODE - vytvorenie noveho uzla
@@ -86,6 +86,29 @@ void GetHeightUpdate(TNode *node){
     }
 }
 
+//Lava rotacia - pomocna funkcia
+TNode* RotateL(TNode* root){
+    TNode *newroot = root->right;
+    root->right = newroot->left;
+    newroot->left = root;
+
+    GetHeightUpdate(root);
+    GetHeightUpdate(newroot);
+
+    return newroot;
+}
+
+TNode* RotateR(TNode* root){
+    TNode *newroot = root->left;
+    root->left = newroot->right;
+    newroot->right = root;
+
+    GetHeightUpdate(root);
+    GetHeightUpdate(newroot);
+
+    return newroot;
+}
+
 //INSERT NODE
 TNode* InsertNode(TNode *root, TKey k, TData d, ErrorCode *error){
     if (root == NULL){
@@ -128,10 +151,9 @@ TNode* InsertNode(TNode *root, TKey k, TData d, ErrorCode *error){
         root->height = 1 + rightH;
     }
 
-    //int bal = BalanceCheck(root);
+    int bal = BalanceCheck(root);
     /*-----Rotacie-----*/
     //LL
-/*
     if(bal < -1 && BalanceCheck(root->left) <= 0){
         return RotateR(root);
     }
@@ -149,7 +171,6 @@ TNode* InsertNode(TNode *root, TKey k, TData d, ErrorCode *error){
         root->right = RotateR(root->right);
         return RotateL(root);
     }
-*/
     return root;
 }
 
@@ -162,8 +183,3 @@ TNode* SearchNode(TNode *root, TKey k){
 
     }
 }*/
-
-//BVSmin
-
-
-//rotacie kvoli vyvazenosti - prava lava
