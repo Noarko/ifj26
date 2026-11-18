@@ -16,13 +16,12 @@
 #include "parser.h"
 #include "scanner.h"
 
-static const char *SOURCE =
-    "import ifj26.*\n"
-    "def runFoo() =\n"
-    "  val x = 10\n"
-    "  var y = x + 5\n"
-    "  y = y * 2\n"
-    "  var z = y - x\n";
+static const char *SOURCE = "import ifj26.*\n"
+                            "def runFoo() =\n"
+                            "  val x = 10\n"
+                            "  var y = x + 5\n"
+                            "  y = y * 2\n"
+                            "  var z = y - x\n";
 
 int main(void) {
   FILE *in = fmemopen((void *)SOURCE, strlen(SOURCE), "r");

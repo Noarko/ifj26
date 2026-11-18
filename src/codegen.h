@@ -35,6 +35,7 @@ typedef struct {
   int name_count;
   int counter_scope;
   int current_scope;
+  bool returns_unit;
 } CodeGen;
 // Kontext generátora sa inicializuje a výstup pôjde na out
 void cg_init(CodeGen *code_gen, FILE *out);
@@ -141,5 +142,6 @@ void cg_substr(CodeGen *code_gen);
 void cg_expr(CodeGen *code_gen, const AstExpr *expr);
 // Vygeneruje telo funkcie, najprv vypíše DEFVAR potom príkazy
 void cg_function_body(CodeGen *code_gen, const AstBlock *body);
-
+// Vygeneruje celý program vrátane volania funkcie označenej @main.
+void cg_program(CodeGen *code_gen, const AstProgram *program);
 #endif // CODEGEN_H

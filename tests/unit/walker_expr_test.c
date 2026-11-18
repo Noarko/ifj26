@@ -19,9 +19,15 @@ static AstExpr *typed(AstExpr *expr, AstType type) {
   return expr;
 }
 
-static AstExpr *num(long long v) { return typed(ast_expr_integer(v), AST_TYPE_INT); }
-static AstExpr *dbl(double v) { return typed(ast_expr_double(v), AST_TYPE_DOUBLE); }
-static AstExpr *str(const char *s) { return typed(ast_expr_string(s), AST_TYPE_STRING); }
+static AstExpr *num(long long v) {
+  return typed(ast_expr_integer(v), AST_TYPE_INT);
+}
+static AstExpr *dbl(double v) {
+  return typed(ast_expr_double(v), AST_TYPE_DOUBLE);
+}
+static AstExpr *str(const char *s) {
+  return typed(ast_expr_string(s), AST_TYPE_STRING);
+}
 static AstExpr *bin(AstOperator op, AstExpr *l, AstExpr *r, AstType t) {
   return typed(ast_expr_binary(op, l, r), t);
 }
@@ -54,8 +60,8 @@ int main(void) {
   // 7 / 2.0 -> 3.5 = 0x1.cp+1
   check(&cg, bin(AST_OP_DIVIDE, num(7), dbl(2.0), AST_TYPE_DOUBLE));
   // -(3 + 4) -> -7
-  check(&cg, typed(ast_expr_unary(AST_OP_NEGATE,
-                                  bin(AST_OP_ADD, num(3), num(4), AST_TYPE_INT)),
+  check(&cg, typed(ast_expr_unary(AST_OP_NEGATE, bin(AST_OP_ADD, num(3), num(4),
+                                                     AST_TYPE_INT)),
                    AST_TYPE_INT));
   // (10 - 4) * 3 -> 18
   check(&cg, bin(AST_OP_MULTIPLY,

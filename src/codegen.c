@@ -34,6 +34,7 @@ void cg_init(CodeGen *code_gen, FILE *out) {
   code_gen->name_count = 0;
   code_gen->counter_scope = 0;
   code_gen->current_scope = 0;
+  code_gen->returns_unit = false;
 }
 // Implementácia codegen.h
 void cg_set_function(CodeGen *code_gen, const char *name) {
@@ -418,7 +419,8 @@ static AstType cg_type(const AstExpr *expr) {
   }
 }
 
-// Vloží argumenty na zásobník zľava doprava a zavolá vstavanú alebo vlastnú funkciu
+// Vloží argumenty na zásobník zľava doprava a zavolá vstavanú alebo vlastnú
+// funkciu
 static void cg_call_expr(CodeGen *code_gen, const AstExpr *expr) {
   const char *name = expr->as.call.name;
   AstType first = AST_TYPE_UNSPECIFIED;
@@ -589,7 +591,17 @@ static void cg_statement(CodeGen *code_gen, const AstStatement *s) {
     break;
   case AST_STMT_EXPRESSION:
     cg_expr(code_gen, s->as.expression);
-    cg_clear(code_gen);
+    if (s->next != NULL || code_gen->current_scope != 1)
+      cg_clear(code_gen);
+    break;
+  case AST_STMT_RETURN:
+    if (s->as.return_value != NULL)
+      cg_expr(code_gen, s->as.return_value);
+    if (s->as.return_value == NULL || code_gen->returns_unit) {
+      cg_clear(code_gen);
+      cg_push_nil(code_gen);
+    }
+    cg_function_end(code_gen);
     break;
   case AST_STMT_IF: {
     cg_expr(code_gen, s->as.conditional.condition);
@@ -630,4 +642,53 @@ void cg_function_body(CodeGen *code_gen, const AstBlock *body) {
   cg_define_block(code_gen, body);
   code_gen->counter_scope = 0;
   cg_block(code_gen, body);
+}
+// Vyberie parametre zo zásobníka od posledného po prvý
+static void cg_pop_parameters(CodeGen *code_gen, const AstParameter *p) {
+  if (p == NULL)
+    return;
+  cg_pop_parameters(code_gen, p->next);
+  cg_pop_variable(code_gen, p->name, 1);
+}
+
+// Vygeneruje jednu funkciu vrátane parametrov a návratovej hodnoty
+static void cg_function(CodeGen *code_gen, const AstFunction *function) {
+  const AstFunctionHeader *header = &function->header;
+  const AstStatement *last = function->body.last_statement;
+  code_gen->returns_unit = header->return_type == AST_TYPE_UNIT;
+
+  cg_function_start(code_gen, header->name);
+
+  // Parametre patria do rozsahu 1, rovnako ako telo funkcie
+  code_gen->name_count = 0;
+  code_gen->current_scope = 1;
+  for (const AstParameter *p = header->parameters; p != NULL; p = p->next) {
+    cg_define_variable(code_gen, p->name, 1);
+    cg_declare(code_gen, p->name);
+  }
+  cg_pop_parameters(code_gen, header->parameters);
+
+  cg_function_body(code_gen, &function->body);
+
+  // Funkcia typu Unit vracia (), inak výsledok posledného výrazu alebo ()
+  if (code_gen->returns_unit) {
+    cg_clear(code_gen);
+    cg_push_nil(code_gen);
+  } else if (last == NULL || last->kind != AST_STMT_EXPRESSION) {
+    cg_push_nil(code_gen);
+  }
+  cg_function_end(code_gen);
+}
+
+// Implementácia codegen.h
+void cg_program(CodeGen *code_gen, const AstProgram *program) {
+  const char *main_name = "";
+  for (const AstFunction *f = program->functions; f != NULL; f = f->next) {
+    if (f->header.is_main)
+      main_name = f->header.name;
+  }
+  cg_program_start(code_gen, main_name);
+  for (const AstFunction *f = program->functions; f != NULL; f = f->next)
+    cg_function(code_gen, f);
+  cg_program_end(code_gen);
 }
