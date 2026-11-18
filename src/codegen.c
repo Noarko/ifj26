@@ -8,7 +8,7 @@
  */
 
 #include "codegen.h"
-
+#include <string.h>
 // Implementácia codegen.h
 void cg_string(FILE *out, const char *str) {
   fputs("string@", out);
@@ -31,6 +31,9 @@ void cg_init(CodeGen *code_gen, FILE *out) {
   code_gen->out = out;
   code_gen->gen_function = "";
   code_gen->counter_label = 0;
+  code_gen->name_count = 0;
+  code_gen->counter_scope = 0;
+  code_gen->current_scope = 0;
 }
 // Implementácia codegen.h
 void cg_set_function(CodeGen *code_gen, const char *name) {
@@ -384,12 +387,27 @@ void cg_substr(CodeGen *code_gen) {
   cg_label_name(code_gen, "substr", id, "done");
   fprintf(code_gen->out, "\nPUSHS LF@%%left\n");
 }
-// binárny operátor
-static void cg_binary(CodeGen *code_gen, const AstExpr *expr)
-{
+// Pridá premennú do tabuľky v aktuálnom rozsahu
+static void cg_declare(CodeGen *code_gen, const char *name) {
+  code_gen->names[code_gen->name_count].name = name;
+  code_gen->names[code_gen->name_count].scope = code_gen->current_scope;
+  code_gen->name_count++;
+}
+
+// Nájde najvnútornejšiu premennú s daným menom a vráti číslo jej rozsahu
+static int cg_lookup(CodeGen *code_gen, const char *name) {
+  for (int i = code_gen->name_count - 1; i >= 0; i--) {
+    if (strcmp(code_gen->names[i].name, name) == 0)
+      return code_gen->names[i].scope;
+  }
+  return 0;
+}
+// Vloží oba operandy na zásobník, prevádza Int na Double a vykoná operáciu
+static void cg_binary(CodeGen *code_gen, const AstExpr *expr) {
   const AstExpr *left = expr->as.binary.left;
   const AstExpr *right = expr->as.binary.right;
-  bool to_float = left->type == AST_TYPE_DOUBLE || right->type == AST_TYPE_DOUBLE;
+  bool to_float =
+      left->type == AST_TYPE_DOUBLE || right->type == AST_TYPE_DOUBLE;
 
   cg_expr(code_gen, left);
   if (to_float && left->type == AST_TYPE_INT)
@@ -438,12 +456,10 @@ static void cg_binary(CodeGen *code_gen, const AstExpr *expr)
   default:
     break;
   }
-} 
+}
 // Implementácia codegen.h
-void cg_expr(CodeGen *code_gen, const AstExpr *expr)
-{
-  switch (expr->kind)
-  {
+void cg_expr(CodeGen *code_gen, const AstExpr *expr) {
+  switch (expr->kind) {
   case AST_EXPR_INTEGER:
     cg_push_int(code_gen, expr->as.integer);
     break;
@@ -466,7 +482,71 @@ void cg_expr(CodeGen *code_gen, const AstExpr *expr)
   case AST_EXPR_BINARY:
     cg_binary(code_gen, expr);
     break;
+  case AST_EXPR_IDENTIFIER:
+    cg_push_variable(code_gen, expr->as.text,
+                     cg_lookup(code_gen, expr->as.text));
+    break;
   default:
     break;
   }
+}
+// Prvý prechod vypíše DEFVAR pre každú deklaráciu bloku aj vo vnorených blokoch
+static void cg_define_block(CodeGen *code_gen, const AstBlock *block) {
+  int scope = ++code_gen->counter_scope;
+  for (const AstStatement *s = block->statements; s != NULL; s = s->next) {
+    switch (s->kind) {
+    case AST_STMT_DECLARATION:
+      cg_define_variable(code_gen, s->as.declaration.name, scope);
+      break;
+    case AST_STMT_IF:
+      cg_define_block(code_gen, &s->as.conditional.then_branch);
+      cg_define_block(code_gen, &s->as.conditional.else_branch);
+      break;
+    case AST_STMT_WHILE:
+      cg_define_block(code_gen, &s->as.loop.body);
+      break;
+    default:
+      break;
+    }
+  }
+}
+// Vygeneruje kód pre jeden príkaz
+static void cg_statement(CodeGen *code_gen, const AstStatement *s) {
+  switch (s->kind) {
+  case AST_STMT_DECLARATION:
+    cg_expr(code_gen, s->as.declaration.initializer);
+    cg_declare(code_gen, s->as.declaration.name);
+    cg_pop_variable(code_gen, s->as.declaration.name, code_gen->current_scope);
+    break;
+  case AST_STMT_ASSIGNMENT:
+    cg_expr(code_gen, s->as.assignment.value);
+    cg_pop_variable(code_gen, s->as.assignment.name,
+                    cg_lookup(code_gen, s->as.assignment.name));
+    break;
+  case AST_STMT_EXPRESSION:
+    cg_expr(code_gen, s->as.expression);
+    cg_clear(code_gen);
+    break;
+  default:
+    break;
+  }
+}
+// Druhý prechod pridelí bloku nové číslo a na konci odstráni jeho premenné z
+// tabuľky
+static void cg_block(CodeGen *code_gen, const AstBlock *block) {
+  int saved_scope = code_gen->current_scope;
+  int saved_count = code_gen->name_count;
+  code_gen->current_scope = ++code_gen->counter_scope;
+  for (const AstStatement *s = block->statements; s != NULL; s = s->next)
+    cg_statement(code_gen, s);
+  code_gen->name_count = saved_count;
+  code_gen->current_scope = saved_scope;
+}
+
+// Implementácia codegen.h
+void cg_function_body(CodeGen *code_gen, const AstBlock *body) {
+  code_gen->counter_scope = 0;
+  cg_define_block(code_gen, body);
+  code_gen->counter_scope = 0;
+  cg_block(code_gen, body);
 }

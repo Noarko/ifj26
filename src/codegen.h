@@ -11,8 +11,8 @@
 #ifndef CODEGEN_H
 #define CODEGEN_H
 
-#include <stdio.h>
 #include "ast.h"
+#include <stdio.h>
 
 // Vypíše sa reťazec ako konštanta jazyka IFJcode26 (včetne prefixu "string@")
 void cg_string(FILE *out, const char *str);
@@ -22,11 +22,19 @@ void cg_int(FILE *out, long long value);
 // Vypíše sa desatinné číslo ako konštanta jazyka IFJcode26 (včetne "float@" +
 // formát %a)
 void cg_float(FILE *out, double value);
+typedef struct {
+  const char *name;
+  int scope;
+} CgName;
 
 typedef struct {
   FILE *out;
   const char *gen_function;
   int counter_label;
+  CgName names[256];
+  int name_count;
+  int counter_scope;
+  int current_scope;
 } CodeGen;
 // Kontext generátora sa inicializuje a výstup pôjde na out
 void cg_init(CodeGen *code_gen, FILE *out);
@@ -131,5 +139,7 @@ void cg_ord(CodeGen *code_gen);
 void cg_substr(CodeGen *code_gen);
 // Vygeneruje výraz a výsledok dá na vrchol zásobníka
 void cg_expr(CodeGen *code_gen, const AstExpr *expr);
+// Vygeneruje telo funkcie, najprv vypíše DEFVAR potom príkazy
+void cg_function_body(CodeGen *code_gen, const AstBlock *body);
 
 #endif // CODEGEN_H
