@@ -12,6 +12,7 @@
 #define CODEGEN_H
 
 #include <stdio.h>
+#include "ast.h"
 
 // Vypíše sa reťazec ako konštanta jazyka IFJcode26 (včetne prefixu "string@")
 void cg_string(FILE *out, const char *str);
@@ -128,5 +129,7 @@ void cg_char(CodeGen *code_gen);
 void cg_ord(CodeGen *code_gen);
 // Vystrihne časť reťazca, ak indexy nedávajú zmysel dá chybu 40
 void cg_substr(CodeGen *code_gen);
+// Vygeneruje výraz a výsledok dá na vrchol zásobníka
+void cg_expr(CodeGen *code_gen, const AstExpr *expr);
 
 #endif // CODEGEN_H

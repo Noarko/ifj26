@@ -384,3 +384,89 @@ void cg_substr(CodeGen *code_gen) {
   cg_label_name(code_gen, "substr", id, "done");
   fprintf(code_gen->out, "\nPUSHS LF@%%left\n");
 }
+// binárny operátor
+static void cg_binary(CodeGen *code_gen, const AstExpr *expr)
+{
+  const AstExpr *left = expr->as.binary.left;
+  const AstExpr *right = expr->as.binary.right;
+  bool to_float = left->type == AST_TYPE_DOUBLE || right->type == AST_TYPE_DOUBLE;
+
+  cg_expr(code_gen, left);
+  if (to_float && left->type == AST_TYPE_INT)
+    cg_int_to_float(code_gen);
+  cg_expr(code_gen, right);
+  if (to_float && right->type == AST_TYPE_INT)
+    cg_int_to_float(code_gen);
+
+  switch (expr->as.binary.op) {
+  case AST_OP_ADD:
+    if (left->type == AST_TYPE_STRING)
+      cg_concat(code_gen);
+    else
+      cg_add(code_gen);
+    break;
+  case AST_OP_SUBTRACT:
+    cg_sub(code_gen);
+    break;
+  case AST_OP_MULTIPLY:
+    cg_mul(code_gen);
+    break;
+  case AST_OP_DIVIDE:
+    if (to_float)
+      cg_div_float(code_gen);
+    else
+      cg_div_int(code_gen);
+    break;
+  case AST_OP_LESS:
+    cg_less(code_gen);
+    break;
+  case AST_OP_LESS_EQUAL:
+    cg_less_equal(code_gen);
+    break;
+  case AST_OP_GREATER:
+    cg_more(code_gen);
+    break;
+  case AST_OP_GREATER_EQUAL:
+    cg_more_equal(code_gen);
+    break;
+  case AST_OP_EQUAL:
+    cg_equal(code_gen);
+    break;
+  case AST_OP_NOT_EQUAL:
+    cg_not_equal(code_gen);
+    break;
+  default:
+    break;
+  }
+} 
+// Implementácia codegen.h
+void cg_expr(CodeGen *code_gen, const AstExpr *expr)
+{
+  switch (expr->kind)
+  {
+  case AST_EXPR_INTEGER:
+    cg_push_int(code_gen, expr->as.integer);
+    break;
+  case AST_EXPR_DOUBLE:
+    cg_push_float(code_gen, expr->as.decimal);
+    break;
+  case AST_EXPR_STRING:
+    cg_push_string(code_gen, expr->as.text);
+    break;
+  case AST_EXPR_UNIT:
+    cg_push_nil(code_gen);
+    break;
+  case AST_EXPR_UNARY:
+    cg_expr(code_gen, expr->as.unary.operand);
+    if (expr->type == AST_TYPE_DOUBLE)
+      cg_negate_float(code_gen);
+    else
+      cg_negate_int(code_gen);
+    break;
+  case AST_EXPR_BINARY:
+    cg_binary(code_gen, expr);
+    break;
+  default:
+    break;
+  }
+}
