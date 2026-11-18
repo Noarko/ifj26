@@ -26,7 +26,7 @@ typedef struct tnode {
 //DeleteNode
 //BalanceCheck -
 //GetNodeHeight -
-//SearchNode
+//SearchNode -
 //RotateR -
 //RotateL -
 //FreeTree
@@ -97,7 +97,7 @@ TNode* RotateL(TNode* root){
 
     return newroot;
 }
-
+//Prava rotacia - pomocna funkcia
 TNode* RotateR(TNode* root){
     TNode *newroot = root->left;
     root->left = newroot->right;
@@ -177,9 +177,17 @@ TNode* InsertNode(TNode *root, TKey k, TData d, ErrorCode *error){
 //DELETE NODE
 
 //SEARCH 
-/*
 TNode* SearchNode(TNode *root, TKey k){
     if(root == NULL){
-
+        return NULL;
     }
-}*/
+    if(strcmp(root->key,k) == 0){
+        return root;
+    }
+
+    if(strcmp(root->key,k) < 0){
+        return SearchNode(root->right, k);
+    }else{
+        return SearchNode(root->left, k);
+    }
+}
