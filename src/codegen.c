@@ -8,7 +8,9 @@
  */
 
 #include "codegen.h"
-
+#include "error.h"
+#include <stdlib.h>
+#include <string.h>
 // Implementácia codegen.h
 void cg_string(FILE *out, const char *str) {
   fputs("string@", out);
@@ -31,6 +33,14 @@ void cg_init(CodeGen *code_gen, FILE *out) {
   code_gen->out = out;
   code_gen->gen_function = "";
   code_gen->counter_label = 0;
+  code_gen->name_count = 0;
+  code_gen->names = NULL;
+  code_gen->name_capacity = 0;
+  code_gen->counter_scope = 0;
+  code_gen->current_scope = 0;
+  code_gen->returns_unit = false;
+  code_gen->returns_double = false;
+  code_gen->program = NULL;
 }
 // Implementácia codegen.h
 void cg_set_function(CodeGen *code_gen, const char *name) {
@@ -383,4 +393,377 @@ void cg_substr(CodeGen *code_gen) {
   fprintf(code_gen->out, "LABEL ");
   cg_label_name(code_gen, "substr", id, "done");
   fprintf(code_gen->out, "\nPUSHS LF@%%left\n");
+}
+// Pridá premennú do tabuľky v aktuálnom rozsahu
+static void cg_declare(CodeGen *code_gen, const char *name, AstType type) {
+  if (code_gen->name_count == code_gen->name_capacity) {
+    int new_capacity =
+        code_gen->name_capacity == 0 ? 16 : code_gen->name_capacity * 2;
+    CgName *new_names = realloc(code_gen->names, new_capacity * sizeof(CgName));
+    if (new_names == NULL) {
+      // Nedostatok pamäte je interná chyba prekladača, podľa zadania končí
+      // kódom 99.
+      fprintf(stderr, "Interna chyba: nedostatok pamate.\n");
+      exit(ERR_INTERNAL);
+    }
+    code_gen->names = new_names;
+    code_gen->name_capacity = new_capacity;
+  }
+  code_gen->names[code_gen->name_count].name = name;
+  code_gen->names[code_gen->name_count].scope = code_gen->current_scope;
+  code_gen->names[code_gen->name_count].type = type;
+  code_gen->name_count++;
+}
+// Nájde najvnútornejšiu premennú s daným menom a vráti číslo jej rozsahu
+static int cg_lookup(CodeGen *code_gen, const char *name) {
+  for (int i = code_gen->name_count - 1; i >= 0; i--) {
+    if (strcmp(code_gen->names[i].name, name) == 0)
+      return code_gen->names[i].scope;
+  }
+  return 0;
+}
+// Nájde najvnútornejšiu premennú s daným menom a vráti jej typ.
+static AstType cg_lookup_type(CodeGen *code_gen, const char *name) {
+  for (int i = code_gen->name_count - 1; i >= 0; i--) {
+    if (strcmp(code_gen->names[i].name, name) == 0)
+      return code_gen->names[i].type;
+  }
+  return AST_TYPE_UNSPECIFIED;
+}
+// Vráti typ výrazu, pri literáloch ho určí aj bez sémantickej analýzy
+static AstType cg_type(const AstExpr *expr) {
+  switch (expr->kind) {
+  case AST_EXPR_INTEGER:
+    return AST_TYPE_INT;
+  case AST_EXPR_DOUBLE:
+    return AST_TYPE_DOUBLE;
+  case AST_EXPR_STRING:
+    return AST_TYPE_STRING;
+  case AST_EXPR_UNIT:
+    return AST_TYPE_UNIT;
+  default:
+    return expr->type;
+  }
+}
+// Nájde hlavičku používateľskej funkcie podľa mena, pri vstavaných funkciách
+// vráti NULL.
+static const AstFunctionHeader *cg_find_function(CodeGen *code_gen,
+                                                 const char *name) {
+  if (code_gen->program == NULL)
+    return NULL;
+  for (const AstFunction *f = code_gen->program->functions; f != NULL;
+       f = f->next) {
+    if (strcmp(f->header.name, name) == 0)
+      return &f->header;
+  }
+  return NULL;
+}
+// Vloží argumenty na zásobník zľava doprava a zavolá vstavanú alebo vlastnú
+// funkciu
+static void cg_call_expr(CodeGen *code_gen, const AstExpr *expr) {
+  const char *name = expr->as.call.name;
+  AstType first = AST_TYPE_UNSPECIFIED;
+  if (expr->as.call.arguments != NULL)
+    first = cg_type(expr->as.call.arguments->expression);
+
+  const AstFunctionHeader *callee = cg_find_function(code_gen, name);
+  const AstParameter *param = callee != NULL ? callee->parameters : NULL;
+  for (const AstExprArgument *a = expr->as.call.arguments; a != NULL;
+       a = a->next) {
+    cg_expr(code_gen, a->expression);
+    // Ak má parameter volanej funkcie typ Double a argument je Int, hodnota sa
+    // prevedie na Double.
+    if (param != NULL) {
+      if (param->type == AST_TYPE_DOUBLE &&
+          cg_type(a->expression) == AST_TYPE_INT)
+        cg_int_to_float(code_gen);
+      param = param->next;
+    } else if (callee == NULL && strcmp(name, "toInt") == 0 &&
+               cg_type(a->expression) == AST_TYPE_INT)
+      cg_int_to_float(code_gen);
+  }
+
+  if (strcmp(name, "print") == 0) {
+    if (first == AST_TYPE_UNIT)
+      cg_print_unit(code_gen);
+    else
+      cg_print(code_gen);
+  } else if (strcmp(name, "readLine") == 0) {
+    cg_read_line(code_gen);
+  } else if (strcmp(name, "readInt") == 0) {
+    cg_read_int(code_gen);
+  } else if (strcmp(name, "readDouble") == 0) {
+    cg_read_double(code_gen);
+  } else if (strcmp(name, "toStr") == 0) {
+    if (first == AST_TYPE_DOUBLE)
+      cg_to_str_float(code_gen);
+    else if (first == AST_TYPE_UNIT)
+      cg_to_str_unit(code_gen);
+    else if (first != AST_TYPE_STRING)
+      cg_to_str_int(code_gen);
+  } else if (strcmp(name, "toInt") == 0) {
+    cg_to_int(code_gen);
+  } else if (strcmp(name, "strLength") == 0) {
+    cg_str_length(code_gen);
+  } else if (strcmp(name, "subStr") == 0) {
+    cg_substr(code_gen);
+  } else if (strcmp(name, "ord") == 0) {
+    cg_ord(code_gen);
+  } else if (strcmp(name, "chr") == 0) {
+    cg_char(code_gen);
+  } else {
+    cg_call(code_gen, name);
+  }
+}
+// Vloží oba operandy na zásobník, prevádza Int na Double a vykoná operáciu
+static void cg_binary(CodeGen *code_gen, const AstExpr *expr) {
+  const AstExpr *left = expr->as.binary.left;
+  const AstExpr *right = expr->as.binary.right;
+  AstType left_type = cg_type(left);
+  AstType right_type = cg_type(right);
+  bool to_float = left_type == AST_TYPE_DOUBLE || right_type == AST_TYPE_DOUBLE;
+
+  cg_expr(code_gen, left);
+  if (to_float && left_type == AST_TYPE_INT)
+    cg_int_to_float(code_gen);
+  cg_expr(code_gen, right);
+  if (to_float && right_type == AST_TYPE_INT)
+    cg_int_to_float(code_gen);
+
+  switch (expr->as.binary.op) {
+  case AST_OP_ADD:
+    if (left->type == AST_TYPE_STRING)
+      cg_concat(code_gen);
+    else
+      cg_add(code_gen);
+    break;
+  case AST_OP_SUBTRACT:
+    cg_sub(code_gen);
+    break;
+  case AST_OP_MULTIPLY:
+    cg_mul(code_gen);
+    break;
+  case AST_OP_DIVIDE:
+    if (to_float)
+      cg_div_float(code_gen);
+    else
+      cg_div_int(code_gen);
+    break;
+  case AST_OP_LESS:
+    cg_less(code_gen);
+    break;
+  case AST_OP_LESS_EQUAL:
+    cg_less_equal(code_gen);
+    break;
+  case AST_OP_GREATER:
+    cg_more(code_gen);
+    break;
+  case AST_OP_GREATER_EQUAL:
+    cg_more_equal(code_gen);
+    break;
+  case AST_OP_EQUAL:
+    cg_equal(code_gen);
+    break;
+  case AST_OP_NOT_EQUAL:
+    cg_not_equal(code_gen);
+    break;
+  default:
+    break;
+  }
+}
+// Implementácia codegen.h
+void cg_expr(CodeGen *code_gen, const AstExpr *expr) {
+  switch (expr->kind) {
+  case AST_EXPR_INTEGER:
+    cg_push_int(code_gen, expr->as.integer);
+    break;
+  case AST_EXPR_DOUBLE:
+    cg_push_float(code_gen, expr->as.decimal);
+    break;
+  case AST_EXPR_STRING:
+    cg_push_string(code_gen, expr->as.text);
+    break;
+  case AST_EXPR_UNIT:
+    cg_push_nil(code_gen);
+    break;
+  case AST_EXPR_UNARY:
+    cg_expr(code_gen, expr->as.unary.operand);
+    if (expr->type == AST_TYPE_DOUBLE)
+      cg_negate_float(code_gen);
+    else
+      cg_negate_int(code_gen);
+    break;
+  case AST_EXPR_BINARY:
+    cg_binary(code_gen, expr);
+    break;
+  case AST_EXPR_CALL:
+    cg_call_expr(code_gen, expr);
+    break;
+  case AST_EXPR_IDENTIFIER:
+    cg_push_variable(code_gen, expr->as.text,
+                     cg_lookup(code_gen, expr->as.text));
+    break;
+  default:
+    break;
+  }
+}
+// Prvý prechod vypíše DEFVAR pre každú deklaráciu bloku aj vo vnorených blokoch
+static void cg_define_block(CodeGen *code_gen, const AstBlock *block) {
+  int scope = ++code_gen->counter_scope;
+  for (const AstStatement *s = block->statements; s != NULL; s = s->next) {
+    switch (s->kind) {
+    case AST_STMT_DECLARATION:
+      cg_define_variable(code_gen, s->as.declaration.name, scope);
+      break;
+    case AST_STMT_IF:
+      cg_define_block(code_gen, &s->as.conditional.then_branch);
+      cg_define_block(code_gen, &s->as.conditional.else_branch);
+      break;
+    case AST_STMT_WHILE:
+      cg_define_block(code_gen, &s->as.loop.body);
+      break;
+    default:
+      break;
+    }
+  }
+}
+
+static void cg_block(CodeGen *code_gen, const AstBlock *block);
+// Vygeneruje kód pre jeden príkaz
+static void cg_statement(CodeGen *code_gen, const AstStatement *s) {
+  switch (s->kind) {
+  case AST_STMT_DECLARATION:
+    cg_expr(code_gen, s->as.declaration.initializer);
+    if (s->as.declaration.declared_type == AST_TYPE_DOUBLE &&
+        cg_type(s->as.declaration.initializer) == AST_TYPE_INT)
+      cg_int_to_float(code_gen);
+    AstType var_type = s->as.declaration.declared_type;
+    if (var_type == AST_TYPE_UNSPECIFIED)
+      var_type = cg_type(s->as.declaration.initializer);
+    cg_declare(code_gen, s->as.declaration.name, var_type);
+    cg_pop_variable(code_gen, s->as.declaration.name, code_gen->current_scope);
+    break;
+  case AST_STMT_ASSIGNMENT:
+    cg_expr(code_gen, s->as.assignment.value);
+    if (cg_lookup_type(code_gen, s->as.assignment.name) == AST_TYPE_DOUBLE &&
+        cg_type(s->as.assignment.value) == AST_TYPE_INT)
+      cg_int_to_float(code_gen);
+    cg_pop_variable(code_gen, s->as.assignment.name,
+                    cg_lookup(code_gen, s->as.assignment.name));
+    break;
+  case AST_STMT_EXPRESSION:
+    cg_expr(code_gen, s->as.expression);
+    if (s->next != NULL || code_gen->current_scope != 1)
+      cg_clear(code_gen);
+    else if (code_gen->returns_double &&
+             cg_type(s->as.expression) == AST_TYPE_INT)
+      cg_int_to_float(code_gen);
+    break;
+  case AST_STMT_RETURN:
+    if (s->as.return_value != NULL) {
+      cg_expr(code_gen, s->as.return_value);
+      if (code_gen->returns_double &&
+          cg_type(s->as.return_value) == AST_TYPE_INT)
+        cg_int_to_float(code_gen);
+    }
+    if (s->as.return_value == NULL || code_gen->returns_unit) {
+      cg_clear(code_gen);
+      cg_push_nil(code_gen);
+    }
+    cg_function_end(code_gen);
+    break;
+  case AST_STMT_IF: {
+    cg_expr(code_gen, s->as.conditional.condition);
+    int id = cg_if_start(code_gen);
+    cg_block(code_gen, &s->as.conditional.then_branch);
+    cg_if_else(code_gen, id);
+    cg_block(code_gen, &s->as.conditional.else_branch);
+    cg_if_end(code_gen, id);
+    break;
+  }
+  case AST_STMT_WHILE: {
+    int id = cg_while_start(code_gen);
+    cg_expr(code_gen, s->as.loop.condition);
+    cg_while_condition(code_gen, id);
+    cg_block(code_gen, &s->as.loop.body);
+    cg_while_end(code_gen, id);
+    break;
+  }
+  default:
+    break;
+  }
+}
+// Druhý prechod pridelí bloku nové číslo a na konci odstráni jeho premenné z
+// tabuľky
+static void cg_block(CodeGen *code_gen, const AstBlock *block) {
+  int saved_scope = code_gen->current_scope;
+  int saved_count = code_gen->name_count;
+  code_gen->current_scope = ++code_gen->counter_scope;
+  for (const AstStatement *s = block->statements; s != NULL; s = s->next)
+    cg_statement(code_gen, s);
+  code_gen->name_count = saved_count;
+  code_gen->current_scope = saved_scope;
+}
+
+// Implementácia codegen.h
+void cg_function_body(CodeGen *code_gen, const AstBlock *body) {
+  code_gen->counter_scope = 0;
+  cg_define_block(code_gen, body);
+  code_gen->counter_scope = 0;
+  cg_block(code_gen, body);
+}
+// Vyberie parametre zo zásobníka od posledného po prvý
+static void cg_pop_parameters(CodeGen *code_gen, const AstParameter *p) {
+  if (p == NULL)
+    return;
+  cg_pop_parameters(code_gen, p->next);
+  cg_pop_variable(code_gen, p->name, 1);
+}
+
+// Vygeneruje jednu funkciu vrátane parametrov a návratovej hodnoty
+static void cg_function(CodeGen *code_gen, const AstFunction *function) {
+  const AstFunctionHeader *header = &function->header;
+  const AstStatement *last = function->body.last_statement;
+  code_gen->returns_unit = header->return_type == AST_TYPE_UNIT;
+  code_gen->returns_double = header->return_type == AST_TYPE_DOUBLE;
+
+  cg_function_start(code_gen, header->name);
+
+  // Parametre patria do rozsahu 1, rovnako ako telo funkcie
+  code_gen->name_count = 0;
+  code_gen->current_scope = 1;
+  for (const AstParameter *p = header->parameters; p != NULL; p = p->next) {
+    cg_define_variable(code_gen, p->name, 1);
+    cg_declare(code_gen, p->name, p->type);
+  }
+  cg_pop_parameters(code_gen, header->parameters);
+
+  cg_function_body(code_gen, &function->body);
+
+  // Funkcia typu Unit vracia (), inak výsledok posledného výrazu alebo ()
+  if (code_gen->returns_unit) {
+    cg_clear(code_gen);
+    cg_push_nil(code_gen);
+  } else if (last == NULL || last->kind != AST_STMT_EXPRESSION) {
+    cg_push_nil(code_gen);
+  }
+  cg_function_end(code_gen);
+}
+
+// Implementácia codegen.h
+void cg_program(CodeGen *code_gen, const AstProgram *program) {
+  const char *main_name = "";
+  code_gen->program = program;
+  for (const AstFunction *f = program->functions; f != NULL; f = f->next) {
+    if (f->header.is_main)
+      main_name = f->header.name;
+  }
+  cg_program_start(code_gen, main_name);
+  for (const AstFunction *f = program->functions; f != NULL; f = f->next)
+    cg_function(code_gen, f);
+  cg_program_end(code_gen);
+  free(code_gen->names);
+  code_gen->names = NULL;
+  code_gen->name_count = 0;
+  code_gen->name_capacity = 0;
 }
