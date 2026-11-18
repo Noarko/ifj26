@@ -12,6 +12,7 @@
 #define SYMTABLE_H
 #include <stdbool.h>
 #include "ast.h"
+#include "error.h"
 
 typedef struct tnode TNode;
 
@@ -27,13 +28,23 @@ typedef struct tdata{
     bool changeable; // modifikovatelne ano/nie
 } TData;
 
-typedef char *TKey; //kluc pre SearchNode()
+typedef char *TKey; //kluc
 
-//struktura na uschovu ukazatela na konkretny strom (na root)
+/*struktura pre konkretny AVL*/
+typedef struct{
+    TNode* root;
+} AVLTree;
 
+/*inicializacia prazdneho AVL stromu*/
+void Init_AVL(AVLTree *tree);
 
+/*Funkcia pre volanie internej funkcie InsertNode()*/
+ErrorCode Insert_AVL(AVLTree* tree, TKey k, TData* data);
 
+/*Funkcia pre volanie internej funkcie SearchNode()*/
+TData* Search_AVL(AVLTree* tree, TKey k);
 
-
+/*Funkcia pre volanie internej funkcie FreeTree()*/
+void Free_AVL(AVLTree *tree);
 
 #endif // SYMTABLE_H

@@ -21,15 +21,24 @@ typedef struct tnode {
     int height;
 } TNode;
 
-//CreateNode -
-//InsertNode -
-//DeleteNode
-//BalanceCheck -
-//GetNodeHeight -
-//SearchNode -
-//RotateR -
-//RotateL -
-//FreeTree
+/*INTERNE FUNKCIE AVL*/
+//  CreateNode -
+//  InsertNode -
+//  DeleteNode ?
+//  BalanceCheck -
+//  GetNodeHeight -
+//  SearchNode -
+//  RotateR -
+//  RotateL -
+//  FreeTree -
+
+/*VEREJNE FUNKCIE*/
+//  Init_AVL
+//  Insert_AVL
+//  Search_AVL
+//  Free_AVL
+
+//SCOPES functions
 
 //CREATE NODE - vytvorenie noveho uzla
 TNode* CreateNode(TKey k, TData data){
@@ -190,4 +199,60 @@ TNode* SearchNode(TNode *root, TKey k){
     }else{
         return SearchNode(root->left, k);
     }
+}
+
+/*Uvolnenie stromu*/
+void FreeTree(TNode* root){
+    if(root == NULL){
+        return;
+    }
+    FreeTree(root->left);
+    FreeTree(root->right);
+
+    free(root->key);
+    free(root);
+}
+/*----------------verejne funkcie---------------------*/
+/*INICIALIZACIA JEDNEHO AVL*/
+void Init_AVL(AVLTree* tree){
+    tree->root = NULL;
+}
+
+/*INSERT*/
+ErrorCode Insert_AVL(AVLTree* tree, TKey k, TData* data){
+    if(tree == NULL || k == NULL || data == NULL){
+        return ERR_INTERNAL;
+    }
+    ErrorCode error = ERR_OK;
+
+    TNode* root = InsertNode(tree->root, k, *data, &error);
+    if(error != ERR_OK){
+        return error;
+    }else{
+        tree->root = root;
+    }
+    return ERR_OK;
+}
+
+/*SEARCH*/
+TData* Search_AVL(AVLTree* tree, TKey k){
+    if(tree == NULL || k == NULL){
+        return NULL;
+    }
+
+    TNode* node = SearchNode(tree->root, k);
+    if(node == NULL){ //ak neexistuje hladany ukazovatel vracia NULL
+        return NULL;
+    }
+    return &node->data; //vraciam adresu dat najdeneho uzla
+}
+
+/*FREE TREE*/
+void Free_AVL(AVLTree *tree){
+    if(tree == NULL){
+        return;
+    }
+    //funkcia rekurzivne uvoolni vsetky uzly
+    FreeTree(tree->root);
+    tree->root = NULL;
 }
