@@ -38,6 +38,7 @@ typedef struct {
   int counter_scope;
   int current_scope;
   bool returns_unit;
+  bool returns_double;
   const AstProgram *program;
 } CodeGen;
 // Kontext generátora sa inicializuje a výstup pôjde na out

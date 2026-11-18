@@ -39,6 +39,7 @@ void cg_init(CodeGen *code_gen, FILE *out) {
   code_gen->counter_scope = 0;
   code_gen->current_scope = 0;
   code_gen->returns_unit = false;
+  code_gen->returns_double = false;
   code_gen->program = NULL;
 }
 // Implementácia codegen.h
@@ -652,10 +653,17 @@ static void cg_statement(CodeGen *code_gen, const AstStatement *s) {
     cg_expr(code_gen, s->as.expression);
     if (s->next != NULL || code_gen->current_scope != 1)
       cg_clear(code_gen);
+    else if (code_gen->returns_double &&
+             cg_type(s->as.expression) == AST_TYPE_INT)
+      cg_int_to_float(code_gen);
     break;
   case AST_STMT_RETURN:
-    if (s->as.return_value != NULL)
+    if (s->as.return_value != NULL) {
       cg_expr(code_gen, s->as.return_value);
+      if (code_gen->returns_double &&
+          cg_type(s->as.return_value) == AST_TYPE_INT)
+        cg_int_to_float(code_gen);
+    }
     if (s->as.return_value == NULL || code_gen->returns_unit) {
       cg_clear(code_gen);
       cg_push_nil(code_gen);
@@ -715,6 +723,7 @@ static void cg_function(CodeGen *code_gen, const AstFunction *function) {
   const AstFunctionHeader *header = &function->header;
   const AstStatement *last = function->body.last_statement;
   code_gen->returns_unit = header->return_type == AST_TYPE_UNIT;
+  code_gen->returns_double = header->return_type == AST_TYPE_DOUBLE;
 
   cg_function_start(code_gen, header->name);
 
