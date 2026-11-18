@@ -484,14 +484,16 @@ static void cg_call_expr(CodeGen *code_gen, const AstExpr *expr) {
 static void cg_binary(CodeGen *code_gen, const AstExpr *expr) {
   const AstExpr *left = expr->as.binary.left;
   const AstExpr *right = expr->as.binary.right;
+  AstType left_type = cg_type(left);
+  AstType right_type = cg_type(right);
   bool to_float =
-      left->type == AST_TYPE_DOUBLE || right->type == AST_TYPE_DOUBLE;
+      left_type == AST_TYPE_DOUBLE || right_type == AST_TYPE_DOUBLE;
 
   cg_expr(code_gen, left);
-  if (to_float && left->type == AST_TYPE_INT)
+  if (to_float && left_type == AST_TYPE_INT)
     cg_int_to_float(code_gen);
   cg_expr(code_gen, right);
-  if (to_float && right->type == AST_TYPE_INT)
+  if (to_float && right_type == AST_TYPE_INT)
     cg_int_to_float(code_gen);
 
   switch (expr->as.binary.op) {
@@ -598,6 +600,8 @@ static void cg_statement(CodeGen *code_gen, const AstStatement *s) {
   switch (s->kind) {
   case AST_STMT_DECLARATION:
     cg_expr(code_gen, s->as.declaration.initializer);
+    if (s->as.declaration.declared_type == AST_TYPE_DOUBLE && cg_type(s->as.declaration.initializer) == AST_TYPE_INT)
+      cg_int_to_float(code_gen);
     cg_declare(code_gen, s->as.declaration.name);
     cg_pop_variable(code_gen, s->as.declaration.name, code_gen->current_scope);
     break;
