@@ -2,7 +2,7 @@
  * Projekt: Implementace překladače imperativního jazyka IFJ26
  * Soubor: symtable.c
  * Popis: Tabulka symbolů (ADT, výškově vyvážený BVS).
- * Autoři: TODO Jméno Příjmení (xlogin00)
+ * Autoři: Lucia Lempochnerova (xlempol00)
  *
  * Kostra souboru vygenerována AI (Claude), prompt: "priprav kostru
  * repozitára pre projekt IFJ26 s modulmi podľa rozdelenia práce".
@@ -21,16 +21,31 @@ typedef struct tnode {
     int height;
 } TNode;
 
-//ErrorCode error_function ??
+//CreateNode -
+//InsertNode -
+//DeleteNode
+//BalanceCheck -
+//GetNodeHeight -
+//SearchNode
+//RotateR
+//RotateL
+//FreeTree
 
-//create node - vytvorenie noveho uzla
+//CREATE NODE - vytvorenie noveho uzla
 TNode* CreateNode(TKey k, TData data){
     TNode *new = (TNode*)malloc(sizeof(TNode));
 
     if(new == NULL){ //kontrola alokacie
-        return ;
+        return NULL;
     }
-    new->key = k; //nastavim pozadovane data a kluc
+    
+    new->key = malloc(strlen(k) + 1); //allokovanie miesta pre kluc (string)
+    if(new->key == NULL){
+        free(new);  //rovno uvolni novy uzol
+        return NULL;
+    }
+
+    strcpy(new->key, k);
     new->data = data;
     new->left = NULL; //vytvaram novy, listovy, nema ukazatele na dalsi node
     new->right = NULL;
@@ -39,11 +54,47 @@ TNode* CreateNode(TKey k, TData data){
     return new; //vraciam ukazatel na novy uzol
 }
 
-//insert node
-//pozn. kluce niesu cisla ale retazce pouzitie strcmp()
+/* GET NODE HEIGHT - pomocna funkcia */
+int GetNodeHeight(TNode* node){
+    if(node == NULL){
+        return 0;
+    }
+    return node->height;
+}
+
+/* BALANCE CHECK - pomocna funkcia */
+int BalanceCheck(TNode* node){
+    if(node == NULL){
+        return 0;
+    }
+    return GetNodeHeight(node->right) - GetNodeHeight(node->left);
+}
+
+/* UPDATE HEIGHT - pomocna funkcia  */
+void GetHeightUpdate(TNode *node){
+    if(node == NULL){
+        return;
+    }
+
+    int leftH = GetNodeHeight(node->left);
+    int rightH = GetNodeHeight(node->right);
+
+    if(leftH > rightH){
+        node->height = leftH + 1;
+    }else{
+        node->height = rightH + 1;
+    }
+}
+
+//INSERT NODE
 TNode* InsertNode(TNode *root, TKey k, TData d, ErrorCode *error){
     if (root == NULL){
-        return CreateNode(k, d); //nieje koren, vola sa CreateNode
+        TNode* node = CreateNode(k, d);
+        if(node == NULL){
+            *error = ERR_INTERNAL;
+            return NULL;
+        }
+        return node;
     }
 
     if(strcmp(k, root->key) == 0){ //rovnaky kluc
@@ -52,37 +103,67 @@ TNode* InsertNode(TNode *root, TKey k, TData d, ErrorCode *error){
     }
 
     if (strcmp(k, root->key) < 0){
-        root->left = InsertNode(root->left, k, d);
+        //vlozenie vysledku rekurzivneho volania do pomocnej premennej
+        TNode *left = InsertNode(root->left, k, d, error);
+        if(*error != ERR_OK){
+            return root;
+        }
+        root->left = left; //aktualizacia po uspesnom vlozeni
     }else{
         if(strcmp(k, root->key) > 0){
-            root->right = InsertNode(root->right, k, d);
-        }else{
-            root->data = d;
+            TNode *right = InsertNode(root->right, k, d, error);
+            if(*error != ERR_OK){
+                return root;
+            }
+            root->right = right;
         }
     }
+    /*----aktualizacie vysky-----*/
+    int leftH = GetNodeHeight(root->left);
+    int rightH = GetNodeHeight(root->right);
+
+    if(leftH > rightH){
+        root->height = 1 + leftH;
+    }else{
+        root->height = 1 + rightH;
+    }
+
+    //int bal = BalanceCheck(root);
+    /*-----Rotacie-----*/
+    //LL
+/*
+    if(bal < -1 && BalanceCheck(root->left) <= 0){
+        return RotateR(root);
+    }
+    //RR
+    if(bal > 1 && BalanceCheck(root->right) >= 0){
+        return RotateL(root);
+    }
+    //LR
+    if(bal < -1 && BalanceCheck(root->left) > 0){
+        root->left = RotateL(root->left);
+        return RotateR(root);
+    }
+    //RL
+    if(bal > 1 && BalanceCheck(root->right) < 0){
+        root->right = RotateR(root->right);
+        return RotateL(root);
+    }
+*/
     return root;
 }
 
-//BALANCE CHECK
+//DELETE NODE
 
-//
-int NodeHeight(TNode* node){
-    if(node == NULL){
-        return 0;
-    }
-    return node->height;
-}
-
-//search
-TNode* Search(TNode *root, TKey k){
+//SEARCH 
+/*
+TNode* SearchNode(TNode *root, TKey k){
     if(root == NULL){
 
     }
-}
+}*/
 
 //BVSmin
-//Get_hight
-//insert uzol
-//delete uzol
+
 
 //rotacie kvoli vyvazenosti - prava lava
