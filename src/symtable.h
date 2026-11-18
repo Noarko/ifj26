@@ -35,6 +35,17 @@ typedef struct{
     TNode* root;
 } AVLTree;
 
+/*struktura pre konkretny SCOPE*/
+typedef struct Scope{
+    AVLTree tree;
+    struct Scope *upper; //ukazatel na nadradeny scope
+} Scope;
+
+typedef struct{
+    Scope *current; //ukazatel na aktivny scope
+} ScopeStack;
+
+/*---------------------------------------------------------*/
 /*inicializacia prazdneho AVL stromu*/
 void Init_AVL(AVLTree *tree);
 
@@ -46,5 +57,19 @@ TData* Search_AVL(AVLTree* tree, TKey k);
 
 /*Funkcia pre volanie internej funkcie FreeTree()*/
 void Free_AVL(AVLTree *tree);
+
+/*-----------------------------------------------------------*/
+
+/*Funkcia vytvori novy scope*/
+ErrorCode Scope_Push(ScopeStack *stack);
+
+/*Funkcia ukonci aktualny scope*/
+void Scope_Pop(ScopeStack *stack);
+
+/*Funkcia na hladanie vo vsetkych scopes*/
+TData* Scope_Search(ScopeStack *stack, TKey k);
+
+/*Funkcia na hladanie v aktualnom scope*/
+TData* Scope_Search_current(ScopeStack *stack, TKey k);
 
 #endif // SYMTABLE_H

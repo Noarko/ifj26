@@ -21,25 +21,6 @@ typedef struct tnode {
     int height;
 } TNode;
 
-/*INTERNE FUNKCIE AVL*/
-//  CreateNode -
-//  InsertNode -
-//  DeleteNode ?
-//  BalanceCheck -
-//  GetNodeHeight -
-//  SearchNode -
-//  RotateR -
-//  RotateL -
-//  FreeTree -
-
-/*VEREJNE FUNKCIE*/
-//  Init_AVL
-//  Insert_AVL
-//  Search_AVL
-//  Free_AVL
-
-//SCOPES functions
-
 //CREATE NODE - vytvorenie noveho uzla
 TNode* CreateNode(TKey k, TData data){
     TNode *new = (TNode*)malloc(sizeof(TNode));
@@ -183,8 +164,6 @@ TNode* InsertNode(TNode *root, TKey k, TData d, ErrorCode *error){
     return root;
 }
 
-//DELETE NODE
-
 //SEARCH 
 TNode* SearchNode(TNode *root, TKey k){
     if(root == NULL){
@@ -255,4 +234,76 @@ void Free_AVL(AVLTree *tree){
     //funkcia rekurzivne uvoolni vsetky uzly
     FreeTree(tree->root);
     tree->root = NULL;
+}
+/*-------------------------SCOPE-------------------------------------------*/
+
+void Scope_Init(ScopeStack *stack){
+    if(stack == NULL){
+        return;
+    }
+    stack->current = NULL;
+}
+
+ErrorCode Scope_Push(ScopeStack *stack){
+    if(stack == NULL){
+        return ERR_INTERNAL;
+    }
+
+    Scope* newscope = malloc(sizeof(Scope));
+
+    if(newscope == NULL){
+        return ERR_INTERNAL;
+    }
+
+    Init_AVL(&newscope->tree);
+
+    newscope->upper = stack->current;
+    stack->current = newscope;
+    return ERR_OK;
+}
+
+void Scope_Pop(ScopeStack *stack){
+    if(stack == NULL || stack->current == NULL){
+        return;
+    }
+
+    Scope* act = stack->current;
+    stack->current = act->upper;
+
+    Free_AVL(&act->tree);
+    free(act);
+}
+
+//Funkcia hlada identifikator v aktualnom aj nadradenych scopes
+TData* Scope_Search(ScopeStack *stack, TKey k){
+    if(stack == NULL || k == NULL){
+        return NULL;
+    }
+
+    /*for prechadza aktualny a potom aj nadradene scopes*/
+    for(Scope* tmp = stack->current; tmp != NULL; tmp = tmp->upper) {
+        TData* data = Search_AVL(&tmp->tree, k);
+
+        if(data != NULL){
+            return data;
+        }
+    }
+    return NULL;
+}
+
+TData* Scope_Search_current(ScopeStack *stack, TKey k){
+    if(stack == NULL || stack->current == NULL || k == NULL){
+        return NULL;
+    }
+
+    return Search_AVL(&stack->current->tree, k);
+}
+
+void Scope_Free(ScopeStack *stack){
+    if(stack == NULL){
+        return;
+    }
+    while(stack->current !=  NULL){
+        Scope_Pop(stack);
+    }
 }
