@@ -478,7 +478,9 @@ static void cg_call_expr(CodeGen *code_gen, const AstExpr *expr) {
           cg_type(a->expression) == AST_TYPE_INT)
         cg_int_to_float(code_gen);
       param = param->next;
-    }
+    } else if (callee == NULL && strcmp(name, "toInt") == 0 &&
+               cg_type(a->expression) == AST_TYPE_INT)
+      cg_int_to_float(code_gen);
   }
 
   if (strcmp(name, "print") == 0) {
