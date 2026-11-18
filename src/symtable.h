@@ -10,39 +10,35 @@
 
 #ifndef SYMTABLE_H
 #define SYMTABLE_H
-#include <stdbool.h>
 #include "ast.h"
 #include "error.h"
+#include <stdbool.h>
 
 typedef struct tnode TNode;
 
-typedef enum {
-    VARIABLE,
-    PARAMETER,
-    FUNCTION
-} Cathegory;
+typedef enum { VARIABLE, PARAMETER, FUNCTION } Cathegory;
 
-typedef struct tdata{
-    Cathegory ctype; // kategoria (premenna, parameter, funkcia)
-    AstType dtype;  //datovy typ
-    bool changeable; // modifikovatelne ano/nie
+typedef struct tdata {
+  Cathegory ctype; // kategoria (premenna, parameter, funkcia)
+  AstType dtype;   // datovy typ
+  bool changeable; // modifikovatelne ano/nie
 } TData;
 
-typedef char *TKey; //kluc
+typedef char *TKey; // kluc
 
 /*struktura pre konkretny AVL*/
-typedef struct{
-    TNode* root;
+typedef struct {
+  TNode *root;
 } AVLTree;
 
 /*struktura pre konkretny SCOPE*/
-typedef struct Scope{
-    AVLTree tree;
-    struct Scope *upper; //ukazatel na nadradeny scope
+typedef struct Scope {
+  AVLTree tree;
+  struct Scope *upper; // ukazatel na nadradeny scope
 } Scope;
 
-typedef struct{
-    Scope *current; //ukazatel na aktivny scope
+typedef struct {
+  Scope *current; // ukazatel na aktivny scope
 } ScopeStack;
 
 /*---------------------------------------------------------*/
@@ -50,10 +46,10 @@ typedef struct{
 void Init_AVL(AVLTree *tree);
 
 /*Funkcia pre volanie internej funkcie InsertNode()*/
-ErrorCode Insert_AVL(AVLTree* tree, TKey k, TData* data);
+ErrorCode Insert_AVL(AVLTree *tree, TKey k, TData *data);
 
 /*Funkcia pre volanie internej funkcie SearchNode()*/
-TData* Search_AVL(AVLTree* tree, TKey k);
+TData *Search_AVL(AVLTree *tree, TKey k);
 
 /*Funkcia pre volanie internej funkcie FreeTree()*/
 void Free_AVL(AVLTree *tree);
@@ -67,9 +63,9 @@ ErrorCode Scope_Push(ScopeStack *stack);
 void Scope_Pop(ScopeStack *stack);
 
 /*Funkcia na hladanie vo vsetkych scopes*/
-TData* Scope_Search(ScopeStack *stack, TKey k);
+TData *Scope_Search(ScopeStack *stack, TKey k);
 
 /*Funkcia na hladanie v aktualnom scope*/
-TData* Scope_Search_current(ScopeStack *stack, TKey k);
+TData *Scope_Search_current(ScopeStack *stack, TKey k);
 
 #endif // SYMTABLE_H
