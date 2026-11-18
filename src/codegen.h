@@ -31,7 +31,8 @@ typedef struct {
   FILE *out;
   const char *gen_function;
   int counter_label;
-  CgName names[256];
+  CgName *names;
+  int name_capacity;
   int name_count;
   int counter_scope;
   int current_scope;

@@ -9,6 +9,7 @@
 
 #include "codegen.h"
 #include <string.h>
+#include <stdlib.h>
 // Implementácia codegen.h
 void cg_string(FILE *out, const char *str) {
   fputs("string@", out);
@@ -32,6 +33,8 @@ void cg_init(CodeGen *code_gen, FILE *out) {
   code_gen->gen_function = "";
   code_gen->counter_label = 0;
   code_gen->name_count = 0;
+  code_gen->names = NULL;
+  code_gen->name_capacity = 0;
   code_gen->counter_scope = 0;
   code_gen->current_scope = 0;
   code_gen->returns_unit = false;
@@ -390,6 +393,19 @@ void cg_substr(CodeGen *code_gen) {
 }
 // Pridá premennú do tabuľky v aktuálnom rozsahu
 static void cg_declare(CodeGen *code_gen, const char *name) {
+  if (code_gen->name_count == code_gen->name_capacity) {
+    int new_capacity =
+        code_gen->name_capacity == 0 ? 16 : code_gen->name_capacity * 2;
+    CgName *new_names =
+        realloc(code_gen->names, new_capacity * sizeof(CgName));
+    if (new_names == NULL) {
+      // Nedostatok pamäte je interná chyba prekladača, podľa zadania končí kódom 99.
+      fprintf(stderr, "Interna chyba: nedostatok pamate.\n");
+      exit(99);
+    }
+    code_gen->names = new_names;
+    code_gen->name_capacity = new_capacity;
+  }
   code_gen->names[code_gen->name_count].name = name;
   code_gen->names[code_gen->name_count].scope = code_gen->current_scope;
   code_gen->name_count++;
@@ -691,4 +707,8 @@ void cg_program(CodeGen *code_gen, const AstProgram *program) {
   for (const AstFunction *f = program->functions; f != NULL; f = f->next)
     cg_function(code_gen, f);
   cg_program_end(code_gen);
+  free(code_gen->names);
+  code_gen->names = NULL;
+  code_gen->name_count = 0;
+  code_gen->name_capacity = 0;
 }
