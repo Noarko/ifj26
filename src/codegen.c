@@ -8,6 +8,7 @@
  */
 
 #include "codegen.h"
+#include "error.h"
 #include <string.h>
 #include <stdlib.h>
 // Implementácia codegen.h
@@ -401,7 +402,7 @@ static void cg_declare(CodeGen *code_gen, const char *name) {
     if (new_names == NULL) {
       // Nedostatok pamäte je interná chyba prekladača, podľa zadania končí kódom 99.
       fprintf(stderr, "Interna chyba: nedostatok pamate.\n");
-      exit(99);
+      exit(ERR_INTERNAL);
     }
     code_gen->names = new_names;
     code_gen->name_capacity = new_capacity;
