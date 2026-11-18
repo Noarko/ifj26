@@ -9,8 +9,8 @@
 
 #include "codegen.h"
 #include "error.h"
-#include <string.h>
 #include <stdlib.h>
+#include <string.h>
 // Implementácia codegen.h
 void cg_string(FILE *out, const char *str) {
   fputs("string@", out);
@@ -393,14 +393,14 @@ void cg_substr(CodeGen *code_gen) {
   fprintf(code_gen->out, "\nPUSHS LF@%%left\n");
 }
 // Pridá premennú do tabuľky v aktuálnom rozsahu
-static void cg_declare(CodeGen *code_gen, const char *name) {
+static void cg_declare(CodeGen *code_gen, const char *name, AstType type) {
   if (code_gen->name_count == code_gen->name_capacity) {
     int new_capacity =
         code_gen->name_capacity == 0 ? 16 : code_gen->name_capacity * 2;
-    CgName *new_names =
-        realloc(code_gen->names, new_capacity * sizeof(CgName));
+    CgName *new_names = realloc(code_gen->names, new_capacity * sizeof(CgName));
     if (new_names == NULL) {
-      // Nedostatok pamäte je interná chyba prekladača, podľa zadania končí kódom 99.
+      // Nedostatok pamäte je interná chyba prekladača, podľa zadania končí
+      // kódom 99.
       fprintf(stderr, "Interna chyba: nedostatok pamate.\n");
       exit(ERR_INTERNAL);
     }
@@ -409,9 +409,9 @@ static void cg_declare(CodeGen *code_gen, const char *name) {
   }
   code_gen->names[code_gen->name_count].name = name;
   code_gen->names[code_gen->name_count].scope = code_gen->current_scope;
+  code_gen->names[code_gen->name_count].type = type;
   code_gen->name_count++;
 }
-
 // Nájde najvnútornejšiu premennú s daným menom a vráti číslo jej rozsahu
 static int cg_lookup(CodeGen *code_gen, const char *name) {
   for (int i = code_gen->name_count - 1; i >= 0; i--) {
@@ -419,6 +419,14 @@ static int cg_lookup(CodeGen *code_gen, const char *name) {
       return code_gen->names[i].scope;
   }
   return 0;
+}
+// Nájde najvnútornejšiu premennú s daným menom a vráti jej typ.
+static AstType cg_lookup_type(CodeGen *code_gen, const char *name) {
+  for (int i = code_gen->name_count - 1; i >= 0; i--) {
+    if (strcmp(code_gen->names[i].name, name) == 0)
+      return code_gen->names[i].type;
+  }
+  return AST_TYPE_UNSPECIFIED;
 }
 // Vráti typ výrazu, pri literáloch ho určí aj bez sémantickej analýzy
 static AstType cg_type(const AstExpr *expr) {
@@ -486,8 +494,7 @@ static void cg_binary(CodeGen *code_gen, const AstExpr *expr) {
   const AstExpr *right = expr->as.binary.right;
   AstType left_type = cg_type(left);
   AstType right_type = cg_type(right);
-  bool to_float =
-      left_type == AST_TYPE_DOUBLE || right_type == AST_TYPE_DOUBLE;
+  bool to_float = left_type == AST_TYPE_DOUBLE || right_type == AST_TYPE_DOUBLE;
 
   cg_expr(code_gen, left);
   if (to_float && left_type == AST_TYPE_INT)
@@ -600,13 +607,20 @@ static void cg_statement(CodeGen *code_gen, const AstStatement *s) {
   switch (s->kind) {
   case AST_STMT_DECLARATION:
     cg_expr(code_gen, s->as.declaration.initializer);
-    if (s->as.declaration.declared_type == AST_TYPE_DOUBLE && cg_type(s->as.declaration.initializer) == AST_TYPE_INT)
+    if (s->as.declaration.declared_type == AST_TYPE_DOUBLE &&
+        cg_type(s->as.declaration.initializer) == AST_TYPE_INT)
       cg_int_to_float(code_gen);
-    cg_declare(code_gen, s->as.declaration.name);
+    AstType var_type = s->as.declaration.declared_type;
+    if (var_type == AST_TYPE_UNSPECIFIED)
+      var_type = cg_type(s->as.declaration.initializer);
+    cg_declare(code_gen, s->as.declaration.name, var_type);
     cg_pop_variable(code_gen, s->as.declaration.name, code_gen->current_scope);
     break;
   case AST_STMT_ASSIGNMENT:
     cg_expr(code_gen, s->as.assignment.value);
+    if (cg_lookup_type(code_gen, s->as.assignment.name) == AST_TYPE_DOUBLE &&
+        cg_type(s->as.assignment.value) == AST_TYPE_INT)
+      cg_int_to_float(code_gen);
     cg_pop_variable(code_gen, s->as.assignment.name,
                     cg_lookup(code_gen, s->as.assignment.name));
     break;
@@ -685,7 +699,7 @@ static void cg_function(CodeGen *code_gen, const AstFunction *function) {
   code_gen->current_scope = 1;
   for (const AstParameter *p = header->parameters; p != NULL; p = p->next) {
     cg_define_variable(code_gen, p->name, 1);
-    cg_declare(code_gen, p->name);
+    cg_declare(code_gen, p->name, p->type);
   }
   cg_pop_parameters(code_gen, header->parameters);
 

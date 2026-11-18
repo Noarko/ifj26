@@ -25,6 +25,7 @@ void cg_float(FILE *out, double value);
 typedef struct {
   const char *name;
   int scope;
+  AstType type;
 } CgName;
 
 typedef struct {
