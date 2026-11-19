@@ -4,6 +4,7 @@
 # překladače a (při úspěchu) spustí ic26int a porovná stdout.
 # Skript vygenerován AI (Claude), prompt: "napíš testovací skript pre IFJ26,
 # ktorý porovná návratový kód prekladača a výstup interpretu cez diff".
+# AI (Codex), prompt: "Umožni ověřit návratové kódy samostatně přes FRONTEND_ONLY."
 #
 # Konvence souborů (vedle sebe, stejné jméno):
 #   name.ifj  zdrojový kód IFJ26 (povinné)
@@ -32,7 +33,8 @@ while IFS= read -r src; do
     if [[ $rc != "$exp_rc" ]]; then
         fail=$((fail+1)); failed+=("$rel (překladač vrátil $rc, očekáváno $exp_rc)"); continue
     fi
-    if [[ $rc == 0 ]]; then
+    # AI (Codex): V režimu FRONTEND_ONLY se ověřuje jen návratový kód.
+    if [[ $rc == 0 && ${FRONTEND_ONLY:-0} != 1 ]]; then
         "$INTERP" "$TMP/code" < "$input" > "$TMP/out" 2> "$TMP/ierr"; irc=$?
         if [[ $irc != "$exp_irc" ]]; then
             fail=$((fail+1)); failed+=("$rel (interpret vrátil $irc, očekáváno $exp_irc)"); continue

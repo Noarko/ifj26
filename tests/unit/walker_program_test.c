@@ -13,12 +13,17 @@
 #include "codegen.h"
 #include "parser.h"
 #include "scanner.h"
+#include "semantic.h" // AI (Codex)
 
 int main(void) {
   Scanner scanner;
   scanner_init(&scanner, stdin);
   AstProgram program = {0};
   ErrorCode error = parser_parse(scanner_next, &scanner, &program);
+  // AI (Codex), prompt: "Nech sémantiku doplnit cíle volání pro walker."
+  if (error == ERR_OK) {                 // AI (Codex)
+    error = SEMANTIC_analysis(&program); // AI (Codex)
+  } // AI (Codex)
   if (error == ERR_OK) {
     CodeGen cg;
     cg_init(&cg, stdout);

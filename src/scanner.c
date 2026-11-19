@@ -11,6 +11,7 @@
 #include "scanner.h"
 
 #include <limits.h>
+#include <math.h> // AI (Codex)
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -161,10 +162,14 @@ ErrorCode skip_block_comment(Scanner *scanner, bool *had_newline) {
   return ERR_OK;
 }
 
-ErrorCode measure_indentation(Scanner *scanner, size_t *indent) {
+// AI (Codex), prompt: "Minimalne oprav overene okrajove chyby lexeru."
+// AI (Codex): Počítáme mezery a zaznamenáme tabulátor pro pozdější kontrolu.
+static ErrorCode measure_indentation(Scanner *scanner, // AI (Codex)
+                                     size_t *indent,   // AI (Codex)
+                                     bool *has_tab) {  // AI (Codex)
   size_t spaces = 0;
-  bool tab = false;
-  int a, b;
+  *has_tab = false; // AI (Codex)
+  int a;            // AI (Codex)
   for (;;) {
     ErrorCode error = scanner_peek(scanner, 0, &a);
     if (error != ERR_OK)
@@ -172,19 +177,13 @@ ErrorCode measure_indentation(Scanner *scanner, size_t *indent) {
     if (a == ' ')
       spaces++;
     else if (a == '\t')
-      tab = true;
+      *has_tab = true; // AI (Codex)
     else if (a != '\r')
       break;
     error = skip_char(scanner);
     if (error != ERR_OK)
       return error;
   }
-  ErrorCode error = peek_two(scanner, &a, &b);
-  if (error != ERR_OK)
-    return error;
-  bool empty = a == '\n' || a == EOF || (a == '/' && (b == '/' || b == '*'));
-  if (tab && !empty)
-    return ERR_LEXICAL;
   *indent = spaces;
   return ERR_OK;
 }
@@ -195,25 +194,21 @@ ErrorCode measure_indentation(Scanner *scanner, size_t *indent) {
 static ErrorCode scan_layout(Scanner *scanner, Token *out, bool *ready) {
   *ready = false;
   bool must_end = false;
+  bool tab_indent = false;       // AI (Codex)
+  bool bad_continuation = false; // AI (Codex)
   for (;;) {
     ErrorCode error;
     int a, b;
     if (scanner->column == 1) {
       size_t indent;
-      error = measure_indentation(scanner, &indent);
+      error = measure_indentation(scanner, &indent, &tab_indent); // AI (Codex)
       if (error != ERR_OK)
         return error;
-      int first, second;
-      error = peek_two(scanner, &first, &second);
-      if (error != ERR_OK)
-        return error;
-      bool real_token = first != '\n' && first != EOF &&
-                        !(first == '/' && (second == '/' || second == '*'));
+      // AI (Codex): Uvnitř závorek musí být pokračovací řádek víc odsazený.
       if (scanner->parenthesis_depth == 0)
         scanner->logical_indentation = indent;
-      else if (real_token && first != ')' &&
-               indent <= scanner->logical_indentation)
-        return ERR_LEXICAL;
+      else                                                         // AI (Codex)
+        bad_continuation = indent <= scanner->logical_indentation; // AI (Codex)
     }
     error = peek_two(scanner, &a, &b);
     if (error != ERR_OK)
@@ -233,7 +228,8 @@ static ErrorCode scan_layout(Scanner *scanner, Token *out, bool *ready) {
     } else if (a == '/' && b == '*') {
       bool had_newline = false;
       error = skip_block_comment(scanner, &had_newline);
-      if (had_newline && scanner->parenthesis_depth == 0)
+      // AI (Codex): Za víceřádkovým komentářem nesmí následovat token.
+      if (had_newline) // AI (Codex)
         must_end = true;
     } else if (a == '\n') {
       size_t line = scanner->line, column = scanner->column;
@@ -251,6 +247,8 @@ static ErrorCode scan_layout(Scanner *scanner, Token *out, bool *ready) {
         return ERR_OK;
       }
       must_end = false;
+      tab_indent = false;       // AI (Codex)
+      bad_continuation = false; // AI (Codex)
     } else if (a == EOF) {
       if (scanner->parenthesis_depth == 0 && !scanner->at_line_start) {
         *out = (Token){.kind = TOKEN_EOL,
@@ -262,7 +260,10 @@ static ErrorCode scan_layout(Scanner *scanner, Token *out, bool *ready) {
       }
       return ERR_OK;
     } else {
-      return must_end ? ERR_LEXICAL : ERR_OK;
+      // AI (Codex): U řádku bez tokenů se odsazení nekontroluje.
+      if (must_end || tab_indent || bad_continuation) // AI (Codex)
+        return ERR_LEXICAL;                           // AI (Codex)
+      return ERR_OK;                                  // AI (Codex)
     }
     if (error != ERR_OK)
       return error;
@@ -397,10 +398,11 @@ static ErrorCode scan_number(Scanner *scanner, Token *out) {
   out->text = scanner->text;
   if (is_double) {
     out->value.decimal = strtod(scanner->text, NULL);
+    // AI (Codex): Přetečený desetinný literál je lexikální chyba.
+    if (!isfinite(out->value.decimal)) // AI (Codex)
+      return ERR_LEXICAL;              // AI (Codex)
     return finish(scanner, out, TOKEN_DOUBLE_LITERAL);
   }
-  if (leading_zero)
-    return ERR_LEXICAL;
   long long value = 0;
   for (size_t i = 0; i < scanner->text_length; ++i) {
     int digit = scanner->text[i] - '0';
@@ -408,6 +410,9 @@ static ErrorCode scan_number(Scanner *scanner, Token *out) {
       return ERR_LEXICAL;
     value = value * 10 + digit;
   }
+  // AI (Codex): Počáteční nula je povolená jen pro hodnotu nula.
+  if (leading_zero && value != 0) // AI (Codex)
+    return ERR_LEXICAL;           // AI (Codex)
   out->value.integer = value;
   return finish(scanner, out, TOKEN_INTEGER_LITERAL);
 }
@@ -592,7 +597,9 @@ static ErrorCode scan_operator(Scanner *scanner, Token *out) {
     }
     if (error != ERR_OK)
       return error;
-    if (strcmp(scanner->text, "main") != 0)
+    // AI (Codex): U samotného @ na začátku může být text stále NULL.
+    if (scanner->text == NULL ||            // AI (Codex)
+        strcmp(scanner->text, "main") != 0) // AI (Codex)
       return ERR_LEXICAL;
     return finish(scanner, out, TOKEN_MAIN);
   }
@@ -648,4 +655,4 @@ void scanner_destroy(Scanner *scanner) {
     return;
   free(scanner->text);
   *scanner = (Scanner){0};
-}
+} // AI (Codex)
