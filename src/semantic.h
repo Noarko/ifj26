@@ -16,5 +16,4 @@
 /*hlavna funkcia, vstup program AST*/
 ErrorCode SEMANTIC_analysis(AstProgram *program);
 
-
 #endif // SEMANTIC_H
