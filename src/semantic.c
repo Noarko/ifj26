@@ -233,52 +233,383 @@ ErrorCode IDENTIF_analysis(AstExpr *expr, ScopeStack *stack) {
   return ERR_OK;
 }
 
+/*pomocna funkcia pre funkciu BLOCK_analysis() */
+ErrorCode STMT_analysis(AstStatement *statement, ScopeStack *stack) {
+  if (statement == NULL || stack == NULL) {
+    return ERR_INTERNAL;
+  }
+  switch (statement->kind) {
+  case AST_STMT_EXPRESSION:
+    return EXPR_analysis(statement->as.expression, stack);
+
+  case AST_STMT_DECLARATION:
+    return DECLAR_analysis(statement, stack);
+
+  case AST_STMT_ASSIGNMENT:
+    return ASSIGN_analysis(statement, stack);
+
+  case AST_STMT_RETURN:
+    return RETURN_analysis(statement, stack);
+
+  case AST_STMT_IF:
+    return IF_analysis(statement, stack);
+
+  case AST_STMT_WHILE:
+    return WHILE_analysis(statement, stack);
+
+  default:
+    return ERR_INTERNAL;
+  }
+}
+
 /*kontrola IF podmienky, scope | struct conditional | scopes | statement*/
 ErrorCode IF_analysis(AstStatement *statement, ScopeStack *stack) {
   if (statement == NULL || statement->kind != AST_STMT_IF || stack == NULL) {
     return ERR_INTERNAL;
   }
 
-  // podmienka
   AstExpr *con = statement->as.conditional.condition;
   if (con == NULL) {
     return ERR_INTERNAL;
   }
 
+  ErrorCode error = EXPR_analysis(con, stack);
+  if (error != ERR_OK) {
+    return error;
+  }
+
+  if (con->type != AST_TYPE_BOOLEAN) {
+    return ERR_TYPE;
+  }
+
   // then_branch
+  error = BLOCK_analysis(&statement->as.conditional.then_branch, stack);
+  if (error != ERR_OK) {
+    return error;
+  }
+
   // else_branch
+  error = BLOCK_analysis(&statement->as.conditional.else_branch, stack);
+  if (error != ERR_OK) {
+    return error;
+  }
+  return ERR_OK;
+}
+
+/*cyklus while - telo scope, podobna implementacia ako pri if, jedina obmena pri
+ * tele cyklu*/
+ErrorCode WHILE_analysis(AstStatement *statement, ScopeStack *stack) {
+  if (statement == NULL || stack == NULL || statement->kind != AST_STMT_WHILE) {
+    return ERR_INTERNAL;
+  }
+
+  AstExpr *condition = statement->as.loop.condition;
+
+  if (condition == NULL) {
+    return ERR_INTERNAL;
+  }
+
+  // kontrola typu podmienky while, potrebujeme zistit ci je korektna semanticky
+  ErrorCode error = EXPR_analysis(condition, stack);
+  if (error != ERR_OK) {
+    return error;
+  }
+
+  // podmienka sa musi vyhodnocovat ako boolean
+  if (condition->type != AST_TYPE_BOOLEAN) {
+    return ERR_TYPE;
+  }
+
+  // kontrola tela cyklu
+  error = BLOCK_analysis(&statement->as.loop.body, stack);
+  if (error != ERR_OK) {
+    return error;
+  }
+  return ERR_OK;
+}
+
+// Funkcia ktora kontroluje a zaroven registruje vsetky funkcie programu do AVL
+ErrorCode Functions_to_AVL(AstProgram *program, ScopeStack *stack) {
+  if (program == NULL || stack == NULL || stack->current == NULL) {
+    return ERR_INTERNAL;
+  }
+
+  // prechadzanie vsetkych funkcii programu
+  for (AstFunction *fun = program->functions; fun != NULL; fun = fun->next) {
+
+    if (fun->header.name == NULL) {
+      return ERR_INTERNAL;
+    }
+
+    // skontrolovanie duplicitneho nazvu funkcie
+    if (Scope_Search_current(stack, fun->header.name) != NULL) {
+      return ERR_REDEFINITION;
+    }
+
+    // priprava udajov o funkcii pre vkladanie do AVL
+    TData data = {0};
+
+    data.ctype = FUNCTION;
+    data.dtype = fun->header.return_type;
+    data.changeable = false;
+    data.function_header = &fun->header;
+
+    /* Vlozenie funkcie do globalneho scope */
+    ErrorCode error =
+        Insert_AVL(&stack->current->tree, fun->header.name, &data);
+
+    if (error != ERR_OK) {
+      return error;
+    }
+  }
 
   return ERR_OK;
 }
 
-/*cyklus while - telo scope*/
-ErrorCode WHILE_analysis(void) { return ERR_INTERNAL; }
-
 /*kontrola funkcie definicia, telo, parametre*/
-ErrorCode FUN_analysis(void) { return ERR_INTERNAL; }
+ErrorCode FUN_analysis(AstFunction *fun, ScopeStack *stack) {
+    if (fun == NULL || stack == NULL ||
+        stack->current == NULL ||
+        fun->header.name == NULL) {
+        return ERR_INTERNAL;
+    }
+
+    /* Vytvorenie lokalneho scope pre parametre */
+    ErrorCode error = Scope_Push(stack);
+    if (error != ERR_OK) {
+        return error;
+    }
+
+    /* Kontrola a registracia parametrov */
+    for (AstParameter *param = fun->header.parameters;
+         param != NULL;
+         param = param->next) {
+
+        if (param->name == NULL) {
+            error = ERR_INTERNAL;
+            break;
+        }
+
+        /* Parametre musia mat platny datovy typ */
+        if (param->type == AST_TYPE_UNSPECIFIED ||
+            param->type == AST_TYPE_BOOLEAN) {
+            error = ERR_TYPE;
+            break;
+        }
+
+        /* Kontrola duplicitnych parametrov */
+        if (Scope_Search_current(stack, param->name) != NULL) {
+            error = ERR_REDEFINITION;
+            break;
+        }
+
+        /* Priprava udajov parametra */
+        TData data = {0};
+        data.ctype = PARAMETER;
+        data.dtype = param->type;
+        data.changeable = false;
+
+        /* Vlozenie parametra do aktualneho scope */
+        error = Insert_AVL(&stack->current->tree,
+                           param->name, &data);
+
+        if (error != ERR_OK) {
+            break;
+        }
+    }
+
+    /* Kontrola tela funkcie */
+    if (error == ERR_OK) {
+        error = BLOCK_analysis(&fun->body, stack,
+                               fun->header.return_type);
+    }
+
+    /* Uvolnenie scope parametrov aj pri chybe */
+    Scope_Pop(stack);
+
+    return error;
+}
 
 /*kontrola existencie funkcie, ci sedia argumenty-pocet,navratovy typ voci
  * parametrom*/
 ErrorCode FUNCALL_analysis(AstExpr *expr, ScopeStack *stack) {
-  /*zatial len pre testovanie*/
-  (void)expr;
-  (void)stack;
+  if (expr == NULL || stack == NULL || expr->kind != AST_EXPR_CALL ||
+      expr->as.call.name == NULL) {
+    return ERR_INTERNAL;
+  }
 
-  return ERR_INTERNAL;
+  /* Vyhladanie funkcie v scopes */
+  TData *fun = Scope_Search(stack, expr->as.call.name);
+
+  if (fun == NULL) {
+    return ERR_UNDEFINED;
+  }
+
+  if (fun->ctype != FUNCTION) {
+    return ERR_UNDEFINED;
+  }
+
+  if (fun->function_header == NULL) {
+    return ERR_INTERNAL;
+  }
+
+  /* Parametre funkcie a argumenty volania */
+  const AstParameter *param = fun->function_header->parameters;
+  AstExprArgument *arg = expr->as.call.arguments;
+
+  /* Kontrola argumentov */
+  while (param != NULL && arg != NULL) {
+    if (arg->expression == NULL) {
+      return ERR_INTERNAL;
+    }
+
+    ErrorCode error = EXPR_analysis(arg->expression, stack);
+
+    if (error != ERR_OK) {
+      return error;
+    }
+
+    AstType expected = param->type;
+    AstType actual = arg->expression->type;
+
+    /* Rovnake typy alebo povolena konverzia Int -> Double */
+    if (expected != actual &&
+        !(expected == AST_TYPE_DOUBLE && actual == AST_TYPE_INT)) {
+      return ERR_CALL;
+    }
+
+    param = param->next;
+    arg = arg->next;
+  }
+
+  /* Nespravny pocet argumentov */
+  if (param != NULL || arg != NULL) {
+    return ERR_CALL;
+  }
+
+  /* Nastavenie vysledneho typu volania */
+  if (fun->dtype == AST_TYPE_UNSPECIFIED) {
+    return ERR_TYPE;
+  }
+
+  expr->type = fun->dtype;
+
+  return ERR_OK;
 }
 
-/*kontrola navratovej hodnoty voci navratovemu typu funkcie*/
-ErrorCode RETURN_analysis(void) { return ERR_INTERNAL; }
+/*kontrola navratovej hodnoty voci navratovemu typu funkcie, spravny, nespravny,
+ * chyba*/
+ErrorCode RETURN_analysis(AstStatement *statement, ScopeStack *stack, AstType expected_type) {
+  if (statement == NULL || stack == NULL || statement->kind != AST_STMT_RETURN) {
+    return ERR_INTERNAL;
+  }
+  AstExpr *value = statement->as.return_value;
 
-/*sprava scopes v blokoch*/
-ErrorCode BLOCK_analysis(void) { return ERR_INTERNAL; }
+  // ked mame return bez hodnoty
+  if (value == NULL) {
+    //
+    if (expected_type == AST_TYPE_UNIT) {
+      return ERR_OK;
+    }
+    return ERR_TYPE;
+  }
+
+  // skontrolujem vyraz za return
+  ErrorCode error = EXPR_analysis(value, stack);
+
+  if (error != ERR_OK) {
+    return error;
+  }
+
+  // skontrolujem navratovy typ
+  if (value->type != expected_type) {
+    return ERR_TYPE;
+  }
+  return ERR_OK;
+}
+
+/*sprava scopes v blokoch if, while, funkcii */
+ErrorCode BLOCK_analysis(AstStatement *statement, ScopeStack *stack) {
+  if (block == NULL || stack == NULL) {
+    return ERR_INTERNAL;
+  }
+
+  // vytvorime novy scope pre blok
+  ErrorCode error = Scope_Push(stack);
+  if (error != ERR_OK) {
+    return error;
+  }
+  // cyklom prejdeme vsetky prikazy v AST bloku
+  for (AstStatement *stmt = block->statements; stmt != NULL;
+       stmt = stmt->next) {
+
+    // kontroluje kazdy prikaz
+    error = STMT_analysis(stmt, stack);
+
+    if (error != ERR_OK) {
+      // uvolni pamat scope-u
+      Scope_Pop(stack);
+      return error;
+    }
+  }
+  // musime uvolnovat aj pri chybe
+  Scope_Pop(stack);
+  return ERR_OK;
+}
 
 /*HLAVNA FUNKCIA - vybera potrebnu analyzu, kontrola tiel funkcii, pamatove
  * uvolnovanie*/
-/*
-ErrorCode SEMANTIC_analysis(AstProgram *program){
+ErrorCode SEMANTIC_analysis(AstProgram *program) {
+    if (program == NULL) {
+        return ERR_INTERNAL;
+    }
+
+    /* Inicializacia zasobnika scopes */
+    ScopeStack stack;
+    Scope_Init(&stack);
+
+    /* Vytvorenie globalneho scope */
+    ErrorCode error = Scope_Push(&stack);
+
+    if (error != ERR_OK) {
+        Scope_Free(&stack);
+        return error;
+    }
+
+    /* Registracia vsetkych funkcii do globalneho scope */
+    error = Functions_to_AVL(program, &stack);
+
+    if (error != ERR_OK) {
+        Scope_Free(&stack);
+        return error;
+    }
+
+    /* Kontrola vstupnej funkcie @main */
+    error = MAIN_analysis(program);
+
+    if (error != ERR_OK) {
+        Scope_Free(&stack);
+        return error;
+    }
+
+    /* Semanticka kontrola tiel vsetkych funkcii */
+    for (AstFunction *fun = program->functions;
+         fun != NULL;
+         fun = fun->next) {
+
+        error = FUN_analysis(fun, &stack);
+
+        if (error != ERR_OK) {
+            Scope_Free(&stack);
+            return error;
+        }
+    }
+
+    /* Uvolnenie vsetkych scopes vratane globalneho */
+    Scope_Free(&stack);
+
     return ERR_OK;
-}*/
+}
 
 /*-------------------------------------------------------------------------------------------------*/
 /*je ciselny datovy typ?*/
