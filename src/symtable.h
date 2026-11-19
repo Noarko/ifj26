@@ -22,6 +22,7 @@ typedef struct tdata {
   Cathegory ctype; // kategoria (premenna, parameter, funkcia)
   AstType dtype;   // datovy typ
   bool changeable; // modifikovatelne ano/nie
+  const AstFunctionHeader *function_header;
 } TData;
 
 typedef char *TKey; // kluc
