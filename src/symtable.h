@@ -55,6 +55,8 @@ TData *Search_AVL(AVLTree *tree, TKey k);
 void Free_AVL(AVLTree *tree);
 
 /*-----------------------------------------------------------*/
+/*Inicializovanie scope*/
+void Scope_Init(ScopeStack *stack);
 
 /*Funkcia vytvori novy scope*/
 ErrorCode Scope_Push(ScopeStack *stack);
@@ -67,5 +69,8 @@ TData *Scope_Search(ScopeStack *stack, TKey k);
 
 /*Funkcia na hladanie v aktualnom scope*/
 TData *Scope_Search_current(ScopeStack *stack, TKey k);
+
+/*Uvolnenie scope*/
+void Scope_Free(ScopeStack *stack);
 
 #endif // SYMTABLE_H
