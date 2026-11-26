@@ -7,6 +7,7 @@ Překladač jazyka IFJ26 do IFJcode26 v C. Čte ze `stdin`, píše na `stdout`, 
 make              # překlad (výchozí cíl, ten spouští hodnotitelé)
 make build-check  # formátování + statická analýza + překlad (používejte při vývoji)
 make test         # end-to-end testy z tests/
+make test-frontend # testy lexeru, parseru a sémantiky bez interpretu
 make debug        # překlad s AddressSanitizer/UBSan
 make format       # přeformátuje kód (clang-format, styl LLVM)
 ```

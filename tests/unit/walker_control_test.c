@@ -15,9 +15,10 @@
 #include "codegen.h"
 #include "parser.h"
 #include "scanner.h"
+#include "semantic.h" // AI (Codex)
 
 static const char *SOURCE = "import ifj26.*\n"
-                            "def runFoo() =\n"
+                            "@main def runFoo() =\n" // AI (Codex)
                             "  val x = 10\n"
                             "  if x > 5 then\n"
                             "    val x = 20\n"
@@ -42,8 +43,13 @@ int main(void) {
   Scanner scanner;
   scanner_init(&scanner, in);
   AstProgram program = {0};
-  if (parser_parse(scanner_next, &scanner, &program) != ERR_OK) {
-    fprintf(stderr, "parser zlyhal\n");
+  // AI (Codex), prompt: "Nech sémantiku doplnit cíle volání pro walker."
+  if (parser_parse(scanner_next, &scanner, &program) != ERR_OK || // AI (Codex)
+      SEMANTIC_analysis(&program) != ERR_OK) {                    // AI (Codex)
+    fprintf(stderr, "analýza zlyhala\n");                         // AI (Codex)
+    ast_program_free(&program);                                   // AI (Codex)
+    scanner_destroy(&scanner);                                    // AI (Codex)
+    fclose(in);                                                   // AI (Codex)
     return 1;
   }
 

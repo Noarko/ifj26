@@ -1,7 +1,8 @@
 import ifj26.*
+// AI (Codex): uzavírací závorka je také na odsazeném pokračovacím řádku.
 def f(a: Int,
       b: Int,
-): Int = a
+  ): Int = a
 @main def m(): Unit =
   val x = f(1,
     2)

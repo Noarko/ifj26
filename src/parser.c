@@ -81,6 +81,9 @@ static ErrorCode parse_type(TokenStream *tokens, AstType *out) {
   case TOKEN_UNIT:
     *out = AST_TYPE_UNIT;
     break;
+  // AI (Codex): Neznámé jméno typu má vlastní návratový kód.
+  case TOKEN_IDENTIFIER:  // AI (Codex), prompt: "Vrat 3 pro neznamy typ."
+    return ERR_UNDEFINED; // AI (Codex)
   default:
     return ERR_SYNTAX;
   }

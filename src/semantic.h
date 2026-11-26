@@ -10,7 +10,10 @@
 
 #ifndef SEMANTIC_H
 #define SEMANTIC_H
+#include "ast.h"
+#include "error.h"
 
-// TODO (člen 3): rozhraní modulu.
+/*hlavna funkcia, vstup program AST*/
+ErrorCode SEMANTIC_analysis(AstProgram *program);
 
 #endif // SEMANTIC_H
