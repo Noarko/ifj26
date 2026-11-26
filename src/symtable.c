@@ -21,7 +21,7 @@ typedef struct tnode {
   int height;
 } TNode;
 
-// CREATE NODE - vytvorenie noveho uzla
+// CREATE NODE - vytvorenie noveho uzla AVL
 TNode *CreateNode(TKey k, TData data) {
   TNode *new = (TNode *)malloc(sizeof(TNode));
 
@@ -234,7 +234,7 @@ void Free_AVL(AVLTree *tree) {
   tree->root = NULL;
 }
 /*-------------------------SCOPE-------------------------------------------*/
-
+/**/
 void Scope_Init(ScopeStack *stack) {
   if (stack == NULL) {
     return;
@@ -242,6 +242,15 @@ void Scope_Init(ScopeStack *stack) {
   stack->current = NULL;
 }
 
+/**/
+ErrorCode Scope_Insert(ScopeStack *stack, TKey key, TData data) {
+  if (stack == NULL || stack->current == NULL) {
+    return ERR_INTERNAL;
+  }
+  return Insert_AVL(&stack->current->tree, key, &data);
+}
+
+/**/
 ErrorCode Scope_Push(ScopeStack *stack) {
   if (stack == NULL) {
     return ERR_INTERNAL;
