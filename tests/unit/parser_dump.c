@@ -5,7 +5,8 @@
  *
  * Vygenerované AI (Claude), prompt: "daj mi testy na ktorych si to testoval".
  * Preklad: gcc -std=c11 -Isrc tests/unit/parser_dump.c src/ast.c src/token.c
- *          src/parser.c src/scanner.c src/expr.c -o /tmp/dump
+ *          src/parser.c src/parser_body.c src/parser_types.c src/scanner.c
+ *          src/expr.c -o /tmp/dump
  * Použitie: /tmp/dump tests/syntax/ok_factorial.ifj
  */
 #include <stdio.h>

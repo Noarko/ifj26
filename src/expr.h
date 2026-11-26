@@ -2,7 +2,7 @@
  * Projekt: Implementace překladače imperativního jazyka IFJ26
  * Soubor: expr.h
  * Popis: Precedenční syntaktická analýza výrazů.
- * Autoři: TODO Jméno Příjmení (xlogin00)
+ * Autoři: Terézia Mizeráková (xmizert00), Marek Drábek (xdrabem00)
  *
  * Kostra souboru vygenerována AI (Claude), prompt: "priprav kostru
  * repozitára pre projekt IFJ26 s modulmi podľa rozdelenia práce".
@@ -23,7 +23,7 @@ typedef enum {
 typedef struct {
   ExprStackItemKind kind;
   TokenKind terminal;
-  AstExpr *expression; /**< Optional owned operand/subtree. */
+  AstExpr *expression; /**< Podstrom, který položka případně vlastní. */
 } ExprStackItem;
 
 typedef struct {
@@ -32,43 +32,54 @@ typedef struct {
   size_t capacity;
 } ExprStack;
 
-/** Initializes an empty stack. */
+/** Nastaví prázdný zásobník. Paměť přidělí až první vložení. */
 void expr_stack_init(ExprStack *stack);
 
-/** Push takes ownership of item.expression only on success. */
+/** Přidá položku na vrchol a při úspěchu převezme její podstrom. */
 ErrorCode expr_stack_push(ExprStack *stack, ExprStackItem item);
 
-/** Borrowed top item, or NULL when empty; invalidated by stack changes. */
+/** Vrátí ukazatel na vrchol, u prázdného zásobníku NULL.
+ * Změna zásobníku může vrácený ukazatel zneplatnit. */
 const ExprStackItem *expr_stack_top(const ExprStack *stack);
 
-/** Pop transfers ownership to out; an empty stack is an internal error. */
+/** Odebere položku a předá ji do out. Prázdný zásobník vrátí ERR_INTERNAL. */
 ErrorCode expr_stack_pop(ExprStack *stack, ExprStackItem *out);
 
-/** Releases every subtree still owned by the stack, including on parse errors.
- */
+/** Uvolní zásobník i všechny podstromy, které na něm zůstaly po chybě. */
 void expr_stack_destroy(ExprStack *stack);
 
-/** Mechanically shifts current to the stack and advances the shared stream.
- * Copies identifier/string text into an AST operand before the next read.
- * The caller decides when shifting/handle marking is valid using its table.
- * If advancing fails, the shifted item remains owned by the stack. */
+/** Vloží aktuální terminál na zásobník a posune sdílený proud.
+ * Text identifikátoru nebo řetězce zkopíruje do AST před dalším čtením.
+ * O vhodnosti přesunu vzhledem k prioritám rozhoduje volající.
+ * Při chybě načtení dalšího tokenu zůstane vložená položka na zásobníku. */
 ErrorCode expr_shift(TokenStream *stream, ExprStack *stack);
 
-/** Reduces the top of the stack: E -> ( E ), E -> ( ), E -> op E, E -> E op E.
- * ERR_SYNTAX (stack unchanged) if the top does not form such a pattern. */
+/** Zredukuje část nad poslední značkou na jeden výraz a značku odebere.
+ * Bez značky zpracuje závorky nebo operaci přímo na vrcholu zásobníku.
+ * AI generated (Codex)*/
 ErrorCode expr_reduce(ExprStack *stack);
 
-/** Parses an expression starting at stream->current and produces an owned AST.
- * Share this stream with the parser, including any lookahead already read.
- * On success leave the first outer delimiter (e.g. EOL, ';', ',', ')', then,
- * do, EOF)
- * unconsumed in stream->current. Parentheses inside the expression are
- * consumed. Copy borrowed token text before advancing if the resulting AST
- * retains it.
- * Syntax errors give ERR_SYNTAX (e.g. missing operand, a < b < c); lexical
- * errors from the scanner are propagated. The caller supplies *out == NULL;
- * no partial AST is returned on failure. Function calls (FUNEXP) are left to
- * the parser. */
+/** Zpracuje základní výraz od aktuálního tokenu ve sdíleném proudu.
+ * Závorky uvnitř výrazu spotřebuje. Vnější oddělovač, například čárku,
+ * středník, then, do nebo EOL, ponechá v proudu pro nadřazený parser.
+ * Volající předá *out == NULL a při úspěchu převezme hotový AST. Při chybě
+ * zůstane *out prázdné a vrátí se syntaktická chyba nebo chyba zdroje. */
 ErrorCode expr_parse(TokenStream *stream, AstExpr **out);
+
+/* AI (Codex) doplnil níže uvedené rozhraní podle promptu k rozšířením.*/
+
+/** Přečte operand z kontextu volajícího včetně volání a přístupů k členům.
+ * Při chybě ponechá *out prázdné. */
+typedef ErrorCode (*ExprPrimaryParser)(void *context, AstExpr **out);
+
+/** Použije stejnou precedenční analýzu s operandy dodanými parserem.
+ * Funkci parse_primary předá kontext se stejným proudem tokenů.
+ * Pokud je parse_primary NULL, zpracuje základní operandy a závorky sám. */
+ErrorCode expr_parse_with_primary(TokenStream *stream, AstExpr **out,
+                                  ExprPrimaryParser parse_primary,
+                                  void *primary_context);
+
+/** Přečte jeden literál nebo jméno a ponechá následující token v proudu. */
+ErrorCode expr_parse_term(TokenStream *stream, AstExpr **out);
 
 #endif // EXPR_H
