@@ -7,7 +7,8 @@
  * Kostra souboru vygenerována AI (Claude), prompt: "priprav kostru
  * repozitára pre projekt IFJ26 s modulmi podľa rozdelenia práce".
  * AI (Codex), prompt: "Přidej do AST NOT, AND a OR, ať expr projde překladem."
- * AI (Codex) - po celou dobu implementace jsem ho aktivně používal jako rádce, vysvětlovače a pro review kódu
+ * AI (Codex) - po celou dobu implementace jsem ho aktivně používal jako rádce,
+ * vysvětlovače a pro review kódu
  */
 
 #include "ast.h"

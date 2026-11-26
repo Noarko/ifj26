@@ -5,9 +5,11 @@
  * Autoři: Marek Drábek (xdrabem00)
  *
  * Funkce převzaté z parser.c.
- * AI (Codex), nemám přesný prompt, protože šlo o delší konverzaci o tom jak logicky rozdělit parser 
- * a on mi ho pak rozdělil
- * AI (Codex) - po celou dobu implementace jsem ho aktivně používal jako rádce, vysvětlovače a pro review kódu
+ * AI (Codex), nemám přesný prompt, protože šlo o delší konverzaci o tom jak
+ * logicky rozdělit parser a on mi ho pak rozdělil
+ *
+ * AI (Codex) - po celou dobu implementace jsem ho aktivně používal jako rádce,
+ * vysvětlovače a pro review kódu
  */
 
 #include "parser_internal.h"
