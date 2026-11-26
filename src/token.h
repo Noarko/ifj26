@@ -6,6 +6,8 @@
  *
  * Kostra souboru vygenerována AI (Claude), prompt: "priprav kostru
  * repozitára pre projekt IFJ26 s modulmi podľa rozdelenia práce".
+ * AI (Codex), prompt: "okay, tak scanner + expr + paser + ast můžeš
+ * upravovat jak chces.. zatim nesahej do semantiky a code genu"
  */
 
 #ifndef TOKEN_H
@@ -16,21 +18,22 @@
 
 #include "error.h"
 
+/** Druh lexému, oddělovače nebo značky řízené scannerem. */
 typedef enum {
   TOKEN_EOF = 0,
-  TOKEN_EOL,
+  TOKEN_EOL, /**< Konec neprázdného logického řádku. */
   TOKEN_IMPORT,
   TOKEN_IDENTIFIER,
   TOKEN_DOT,
   TOKEN_STAR,
-  TOKEN_MAIN, /**< The complete adjacent annotation @main. */
+  TOKEN_MAIN, /**< Celá anotace @main včetně zavináče. */
   TOKEN_DEF,
   TOKEN_LPAREN,
   TOKEN_RPAREN,
   TOKEN_COLON,
   TOKEN_COMMA,
   TOKEN_EQUAL,
-  TOKEN_INT, /**< The keyword Int, not an integer literal. */
+  TOKEN_INT, /**< Klíčové slovo Int v typové anotaci. */
   TOKEN_DOUBLE,
   TOKEN_STRING,
   TOKEN_UNIT,
@@ -60,27 +63,48 @@ typedef enum {
   TOKEN_NOT,
   TOKEN_AND,
   TOKEN_OR,
+  TOKEN_FOR,
+  TOKEN_GENERATOR, /**< Šipka <- v hlavičce generátoru. */
+  TOKEN_TYPE,
+  TOKEN_CASE,
+  TOKEN_CLASS,
+  TOKEN_MATCH,
+  TOKEN_WILDCARD, /**< Samostatné podtržítko ve vzoru. */
+  TOKEN_PIPE,     /**< Oddělovač členů sjednoceného typu. */
+  TOKEN_ARROW,    /**< Šipka => u funkčního typu, lambdy nebo větve case. */
+  TOKEN_LIST,
+  TOKEN_LBRACKET,
+  TOKEN_RBRACKET,
+  TOKEN_CONCAT, /**< Operátor ++ pro spojení seznamů. */
+  TOKEN_EXTENSION,
+  /* Tokeny interpolace oddělují text řetězce od vložených výrazů. */
+  TOKEN_INTERPOLATION_START,
+  TOKEN_INTERPOLATION_TEXT,
+  TOKEN_INTERPOLATION_IDENTIFIER,
+  TOKEN_INTERPOLATION_EXPRESSION,
+  TOKEN_INTERPOLATION_CLOSE,
+  TOKEN_INTERPOLATION_END,
 } TokenKind;
 
 typedef struct {
   TokenKind kind;
-  /** Identifier or decoded string; borrowed until the next source call.
-   * Copy text before advancing if an AST node needs to retain it. */
+  /** Text lexému je vypůjčený do dalšího volání zdroje. Pokud ho AST
+   * potřebuje uchovat, zkopíruje ho před posunem proudu. */
   const char *text;
-  bool preceded_by_line_break; /**< Physical LF even inside parentheses. */
+  bool preceded_by_line_break; /**< Fyzický LF, i uvnitř závorek. */
   union {
     long long integer;
     double decimal;
     bool boolean;
   } value;
-  size_t line; /**< One-based source position; zero if not supplied. */
+  size_t line; /**< Zdrojový řádek od 1, případně 0 bez údajů o pozici. */
   size_t column;
-  size_t indentation; /**< Leading spaces of this token's logical line. */
+  size_t indentation; /**< Počet úvodních mezer logického řádku tokenu. */
   bool starts_logical_line;
 } Token;
 
-/** ERR_OK means *out contains a complete token, including actual EOF.
- * On failure, the caller must ignore *out and propagate the error. */
+/** Při ERR_OK obsahuje *out úplný token, včetně případného EOF.
+ * Při chybě volající předá návratový kód a *out ignoruje. */
 typedef ErrorCode (*TokenSource)(void *context, Token *out);
 
 /** Jeden společný proud pro parser i expr. current je aktuální token.
@@ -91,7 +115,7 @@ typedef struct {
   Token current;
   Token lookahead;
   bool has_lookahead;
-  /** Jen při peek: vlastní kopie textu current, aby jej zdroj nepřepsal. */
+  /** Dočasná kopie textu current chrání jeho obsah při čtení lookaheadu. */
   char *saved_text;
   ErrorCode error;
   bool started;
@@ -101,16 +125,16 @@ typedef struct {
 ErrorCode token_stream_init(TokenStream *stream, TokenSource next,
                             void *context);
 
-/** Posune current. Uložený lookahead použije dříve než další čtení zdroje.
- * EOF i chyba jsou trvalé: další volání už ze zdroje nic nečtou. */
+/** Posune current. Nejdřív využije případný předem načtený token.
+ * Po EOF nebo chybě už zdroj znovu nevolá. */
 ErrorCode token_stream_advance(TokenStream *stream);
 
 /** Vrátí druh následujícího tokenu, current zůstane beze změny. Opakovaný
  * peek nečte znovu. Text current je platný i po peek, až do dalšího advance. */
 ErrorCode token_stream_peek(TokenStream *stream, TokenKind *out);
 
-/** Uvolní případnou kopii textu z peek a vynuluje proud. Zdroj nevlastní.
- * Volá ten, kdo proud inicializoval; expr jej pouze používá. */
+/** Uvolní kopii textu a vynuluje proud. Životnost zdroje řídí volající.
+ * Analyzátor výrazů pracuje s proudem vypůjčeným od parseru. */
 void token_stream_destroy(TokenStream *stream);
 
 #endif // TOKEN_H

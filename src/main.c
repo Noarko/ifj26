@@ -19,8 +19,9 @@
 #include "semantic.h"
 
 /**
- * Entry point. Reads the source program from stdin, prints IFJcode26 to
- * stdout and returns 0 or the corresponding error code.
+ * Vstupní bod překladače. Načte zdrojový program ze standardního vstupu
+ * a zapíše kód IFJcode26 na standardní výstup. Při úspěchu vrátí 0,
+ * při chybě vrátí odpovídající chybový kód.
  */
 int main(void) {
   Scanner scanner;

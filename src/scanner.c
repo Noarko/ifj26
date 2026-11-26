@@ -2,7 +2,7 @@
  * Projekt: Implementace překladače imperativního jazyka IFJ26
  * Soubor: scanner.c
  * Popis: Lexikální analyzátor (konečný automat).
- * Autoři: TODO Jméno Příjmení (xlogin00)
+ * Autoři: Terézia Mizeráková (xmizert00), Marek Drábek (xdrabem00)
  *
  * Kostra souboru vygenerována AI (Claude), prompt: "priprav kostru
  * repozitára pre projekt IFJ26 s modulmi podľa rozdelenia práce".
@@ -16,7 +16,20 @@
 #include <stdlib.h>
 #include <string.h>
 
-/** Initializes storage; the caller keeps ownership of input. */
+/** Stav jednoho interpolovaného řetězce. Vložený výraz může otevřít další.
+ * AI (Codex)*/
+struct ScannerInterpolation {
+  bool multiline;
+  bool
+      ended; /**< Uvozovky už byly načteny. Po textu ještě zbývá vydat konec. */
+  bool in_expression;
+  /* Hodnoty vnějšího výrazu se obnoví po uzavírací složené závorce. */
+  size_t previous_depth;
+  size_t previous_indentation;
+  ScannerInterpolation *outer;
+};
+
+/** Inicializuje stav na pozici 1:1. Vstupní soubor dál vlastní volající. */
 ErrorCode scanner_init(Scanner *scanner, FILE *input) {
   if (scanner == NULL || input == NULL)
     return ERR_INTERNAL;
@@ -25,7 +38,7 @@ ErrorCode scanner_init(Scanner *scanner, FILE *input) {
   return ERR_OK;
 }
 
-/** Buffers at most two characters without changing the consumed position. */
+/** Načte nejvýše dva znaky dopředu bez změny pozice čtení. */
 ErrorCode scanner_peek(Scanner *scanner, size_t distance, int *out) {
   if (scanner == NULL || scanner->input == NULL || out == NULL || distance >= 2)
     return ERR_INTERNAL;
@@ -42,7 +55,7 @@ ErrorCode scanner_peek(Scanner *scanner, size_t distance, int *out) {
   return ERR_OK;
 }
 
-/** Removes the first buffered byte, preserving a cached EOF. */
+/** Spotřebuje první znak z vyrovnávací paměti. EOF zůstává dostupný. */
 ErrorCode scanner_take(Scanner *scanner, int *out) {
   ErrorCode error = scanner_peek(scanner, 0, out);
   if (error != ERR_OK || *out == EOF)
@@ -59,7 +72,7 @@ ErrorCode scanner_take(Scanner *scanner, int *out) {
   return ERR_OK;
 }
 
-/** Starts a fresh lexeme without allocating another buffer. */
+/** Vyprázdní text lexému a ponechá přidělenou paměť pro další token. */
 void scanner_text_clear(Scanner *scanner) {
   if (scanner == NULL)
     return;
@@ -68,7 +81,7 @@ void scanner_text_clear(Scanner *scanner) {
     scanner->text[0] = '\0';
 }
 
-/** Grows safely and always terminates the stored text. */
+/** Připojí bajt a ukončovací nulu. Potřebnou kapacitu ověří před alokací. */
 ErrorCode scanner_text_append(Scanner *scanner, int ch) {
   if (scanner == NULL || ch < 0 || ch > UCHAR_MAX ||
       scanner->text_length > SIZE_MAX - 2)
@@ -94,12 +107,17 @@ ErrorCode scanner_text_append(Scanner *scanner, int ch) {
   return ERR_OK;
 }
 
+/** Rozpozná číslici ASCII nezávisle na nastavení prostředí. */
 bool is_digit(int c) { return c >= '0' && c <= '9'; }
+
+/** Rozpozná malé nebo velké písmeno ASCII. */
 bool is_letter(int c) {
   return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
 }
+/** Určí, zda znak může pokračovat v identifikátoru. */
 bool is_id_char(int c) { return is_letter(c) || is_digit(c) || c == '_'; }
 
+/** Spotřebuje znak a přidá ho do textu aktuálního lexému. */
 ErrorCode take_append(Scanner *scanner) {
   int ch;
   ErrorCode error = scanner_take(scanner, &ch);
@@ -108,11 +126,13 @@ ErrorCode take_append(Scanner *scanner) {
   return scanner_text_append(scanner, ch);
 }
 
+/** Spotřebuje znak bez uložení do textu lexému. */
 ErrorCode skip_char(Scanner *scanner) {
   int ch;
   return scanner_take(scanner, &ch);
 }
 
+/** Dokončí běžný token. Příznaky začátku řádku už v něm byly uloženy. */
 ErrorCode finish(Scanner *scanner, Token *out, TokenKind kind) {
   out->kind = kind;
   scanner->at_line_start = false;
@@ -120,6 +140,7 @@ ErrorCode finish(Scanner *scanner, Token *out, TokenKind kind) {
   return ERR_OK;
 }
 
+/** Zpřístupní dvojici nadcházejících znaků bez jejich spotřebování. */
 ErrorCode peek_two(Scanner *scanner, int *a, int *b) {
   ErrorCode error = scanner_peek(scanner, 0, a);
   if (error != ERR_OK)
@@ -127,6 +148,7 @@ ErrorCode peek_two(Scanner *scanner, int *a, int *b) {
   return scanner_peek(scanner, 1, b);
 }
 
+/** Přeskočí blokový komentář včetně vnořených a zaznamená případný LF. */
 ErrorCode skip_block_comment(Scanner *scanner, bool *had_newline) {
   ErrorCode error = skip_char(scanner); /* '/' */
   if (error == ERR_OK)
@@ -140,7 +162,7 @@ ErrorCode skip_block_comment(Scanner *scanner, bool *had_newline) {
     if (error != ERR_OK)
       return error;
     if (a == EOF)
-      return ERR_LEXICAL; /* neukonceny komentar */
+      return ERR_LEXICAL; /* Komentář nebyl před EOF uzavřen. */
     if (a == '/' && b == '*') {
       scanner->comment_depth++;
       skip_char(scanner);
@@ -188,9 +210,9 @@ static ErrorCode measure_indentation(Scanner *scanner, // AI (Codex)
   return ERR_OK;
 }
 
-/** Whitespace, indentation and comments.
- * Set ready for a completed EOL token; otherwise stop before the next lexeme.
- * EOL sa vracia len na konci neprazdneho logickeho riadku mimo zatvoriek. */
+/** Zpracuje mezery, odsazení a komentáře před příštím lexémem.
+ * Nastaví ready, pokud předal EOL za neprázdným logickým řádkem.
+ * Uvnitř závorek si fyzický LF zapamatuje pro kontrolu koncové čárky. */
 static ErrorCode scan_layout(Scanner *scanner, Token *out, bool *ready) {
   *ready = false;
   bool must_end = false;
@@ -270,12 +292,13 @@ static ErrorCode scan_layout(Scanner *scanner, Token *out, bool *ready) {
   }
 }
 
-/* identifiers, keywords */
+/** Dvojice přesného zápisu klíčového slova a odpovídajícího tokenu. */
 typedef struct {
   const char *word;
   TokenKind kind;
 } Keyword;
 
+/* AI (Codex)*/
 const Keyword keywords[] = {
     {"import", TOKEN_IMPORT},   {"def", TOKEN_DEF},
     {"val", TOKEN_VAL},         {"var", TOKEN_VAR},
@@ -284,12 +307,13 @@ const Keyword keywords[] = {
     {"do", TOKEN_DO},           {"return", TOKEN_RETURN},
     {"Int", TOKEN_INT},         {"Double", TOKEN_DOUBLE},
     {"String", TOKEN_STRING},   {"Unit", TOKEN_UNIT},
-    {"Boolean", TOKEN_BOOLEAN},
+    {"Boolean", TOKEN_BOOLEAN}, {"for", TOKEN_FOR},
+    {"type", TOKEN_TYPE},       {"case", TOKEN_CASE},
+    {"class", TOKEN_CLASS},     {"match", TOKEN_MATCH},
+    {"List", TOKEN_LIST},       {"extension", TOKEN_EXTENSION},
 };
 
-const char *const unsupported[] = {"case", "class", "extension", "for",
-                                   "List", "match", "type"};
-/* [A-Za-z_][A-Za-z0-9_]*/
+/** Přečte celé slovo a rozliší klíčové slovo, literál, jméno a samotné _. */
 static ErrorCode scan_identifier(Scanner *scanner, Token *out) {
   int ch;
   ErrorCode error = scanner_peek(scanner, 0, &ch);
@@ -300,8 +324,9 @@ static ErrorCode scan_identifier(Scanner *scanner, Token *out) {
   }
   if (error != ERR_OK)
     return error;
+  // AI (Codex), prompt k rozšířením. Samotné _ je token pro vzor match.
   if (strcmp(scanner->text, "_") == 0)
-    return ERR_LEXICAL; /* za '_' musi nasledovat znak*/
+    return finish(scanner, out, TOKEN_WILDCARD);
   out->text = scanner->text;
   for (size_t i = 0; i < sizeof keywords / sizeof keywords[0]; i++) {
     if (strcmp(scanner->text, keywords[i].word) == 0)
@@ -312,14 +337,10 @@ static ErrorCode scan_identifier(Scanner *scanner, Token *out) {
     out->value.boolean = scanner->text[0] == 't';
     return finish(scanner, out, TOKEN_BOOLEAN_LITERAL);
   }
-  for (size_t i = 0; i < sizeof unsupported / sizeof unsupported[0]; ++i) {
-    if (strcmp(scanner->text, unsupported[i]) == 0)
-      return ERR_SYNTAX;
-  }
   return finish(scanner, out, TOKEN_IDENTIFIER);
 }
 
-/* cisla */
+/** Uloží souvislou skupinu číslic. Podtržítka mezi nimi přeskočí. */
 ErrorCode read_digits(Scanner *scanner) {
   int ch;
   ErrorCode error = scanner_peek(scanner, 0, &ch);
@@ -349,13 +370,14 @@ ErrorCode read_digits(Scanner *scanner) {
   }
 }
 
+/** Zpracuje číslo včetně desetinné části, exponentu a přípony d nebo D. */
 static ErrorCode scan_number(Scanner *scanner, Token *out) {
   bool is_double = false;
   int ch, next;
   ErrorCode error = scanner_peek(scanner, 0, &ch);
   if (error != ERR_OK)
     return error;
-  if (ch != '.') { /* cela cast; pri .5 nie je*/
+  if (ch != '.') { /* Zápis .5 nemá celou část. */
     error = read_digits(scanner);
     if (error != ERR_OK)
       return error;
@@ -364,7 +386,8 @@ static ErrorCode scan_number(Scanner *scanner, Token *out) {
   error = peek_two(scanner, &ch, &next);
   if (error != ERR_OK)
     return error;
-  if (ch == '.' && is_digit(next)) { /* desatinna cast */
+  // Tečka bez následující číslice může patřit k přístupu ke členu.
+  if (ch == '.' && is_digit(next)) {
     is_double = true;
     error = take_append(scanner);
     if (error == ERR_OK)
@@ -389,7 +412,7 @@ static ErrorCode scan_number(Scanner *scanner, Token *out) {
     if (error != ERR_OK)
       return error;
   }
-  if ((ch == 'd' || ch == 'D') && !is_id_char(next)) { /* double */
+  if ((ch == 'd' || ch == 'D') && !is_id_char(next)) { /* Přípona Double. */
     is_double = true;
     error = skip_char(scanner);
     if (error != ERR_OK)
@@ -416,6 +439,7 @@ static ErrorCode scan_number(Scanner *scanner, Token *out) {
   out->value.integer = value;
   return finish(scanner, out, TOKEN_INTEGER_LITERAL);
 }
+/** Po zpětném lomítku přečte značku a uloží jí odpovídající znak. */
 ErrorCode read_escape(Scanner *scanner) {
   int ch;
   ErrorCode error = scanner_take(scanner, &ch);
@@ -440,39 +464,61 @@ ErrorCode read_escape(Scanner *scanner) {
   return scanner_text_append(scanner, ch);
 }
 
-/* */
-static ErrorCode scan_string(Scanner *scanner, Token *out) {
+/* AI (Codex)*/
+
+/** Rozliší běžný, prázdný a víceřádkový řetězec podle úvodních uvozovek. */
+static ErrorCode string_open(Scanner *scanner, bool *multiline, bool *ended) {
   int ch;
+  *multiline = false;
+  *ended = false;
   ErrorCode error = skip_char(scanner); /* " */
   if (error == ERR_OK)
     error = scanner_peek(scanner, 0, &ch);
   if (error != ERR_OK)
     return error;
-  bool multiline = false;
-  if (ch == '"') { /* "" alebo """ */
+  if (ch == '"') { /* Dvě nebo tři uvozovky. */
     error = skip_char(scanner);
     if (error == ERR_OK)
       error = scanner_peek(scanner, 0, &ch);
     if (error != ERR_OK)
       return error;
     if (ch == '"') {
-      multiline = true;
+      *multiline = true;
       error = skip_char(scanner);
-    } else { /* prazdny retazec */
-      out->text = scanner->text;
-      return finish(scanner, out, TOKEN_STRING_LITERAL);
+    } else { /* Dvě uvozovky uzavírají prázdný řetězec. */
+      *ended = true;
     }
-    if (error != ERR_OK)
-      return error;
   }
+  return error;
+}
+
+/** Načte text do uzavíracích uvozovek nebo k další interpolované hodnotě.
+ * Dvojici dolarů v interpolaci přepíše na jediný znak. */
+static ErrorCode string_text(Scanner *scanner, bool multiline,
+                             bool interpolated, bool *ended) {
+  int ch;
   for (;;) {
-    error = scanner_peek(scanner, 0, &ch);
+    ErrorCode error = scanner_peek(scanner, 0, &ch);
     if (error != ERR_OK)
       return error;
     if (ch == EOF)
-      return ERR_LEXICAL; /* neukonceny retazec */
+      return ERR_LEXICAL; /* Řetězec nebyl před EOF uzavřen. */
     if (ch > 127)
       return ERR_LEXICAL;
+    if (interpolated && ch == '$') {
+      int following;
+      error = scanner_peek(scanner, 1, &following);
+      if (error != ERR_OK)
+        return error;
+      if (following != '$')
+        return ERR_OK;
+      error = skip_char(scanner);
+      if (error == ERR_OK)
+        error = take_append(scanner);
+      if (error != ERR_OK)
+        return error;
+      continue;
+    }
     if (multiline) {
       if (ch == '"') {
         size_t run = 0;
@@ -484,14 +530,17 @@ static ErrorCode scan_string(Scanner *scanner, Token *out) {
             return error;
           run++;
         }
+        // Poslední tři uvozovky uzavírají víceřádkový řetězec.
         size_t content = run >= 3 ? run - 3 : run;
         for (size_t i = 0; i < content && error == ERR_OK; ++i) {
           error = scanner_text_append(scanner, '"');
         }
         if (error != ERR_OK)
           return error;
-        if (run >= 3)
-          break;
+        if (run >= 3) {
+          *ended = true;
+          return ERR_OK;
+        }
       } else {
         error = take_append(scanner);
         if (error != ERR_OK)
@@ -499,9 +548,8 @@ static ErrorCode scan_string(Scanner *scanner, Token *out) {
       }
     } else if (ch == '"') {
       error = skip_char(scanner);
-      if (error != ERR_OK)
-        return error;
-      break;
+      *ended = true;
+      return error;
     } else if (ch == '\\') {
       error = skip_char(scanner);
       if (error == ERR_OK)
@@ -516,12 +564,92 @@ static ErrorCode scan_string(Scanner *scanner, Token *out) {
         return error;
     }
   }
-  out->text = scanner->text;
+}
+
+/** Přečte obyčejný řetězec jako jediný token. */
+static ErrorCode scan_string(Scanner *scanner, Token *out) {
+  bool multiline, ended;
+  ErrorCode error = string_open(scanner, &multiline, &ended);
+  if (error == ERR_OK && !ended)
+    error = string_text(scanner, multiline, false, &ended);
+  if (error != ERR_OK)
+    return error;
+  out->text = scanner->text == NULL ? "" : scanner->text;
   return finish(scanner, out, TOKEN_STRING_LITERAL);
 }
 
-/* operatory a oddelovace */
-/* ak je dalsi znak `expected`, zje ho a vrati `with`, inak `without`. */
+/** Po prefixu s otevře interpolátor a ponechá jeho obsah pro další tokeny. */
+static ErrorCode interpolation_open(Scanner *scanner, Token *out) {
+  ScannerInterpolation *frame = calloc(1, sizeof(*frame));
+  if (frame == NULL)
+    return ERR_INTERNAL;
+  ErrorCode error = skip_char(scanner);
+  if (error == ERR_OK)
+    error = string_open(scanner, &frame->multiline, &frame->ended);
+  if (error != ERR_OK) {
+    free(frame);
+    return error;
+  }
+  frame->outer = scanner->interpolation;
+  scanner->interpolation = frame;
+  return finish(scanner, out, TOKEN_INTERPOLATION_START);
+}
+
+/** Uvolní stav dokončené interpolace a obnoví případnou vnější interpolaci. */
+static void interpolation_pop(Scanner *scanner) {
+  ScannerInterpolation *frame = scanner->interpolation;
+  scanner->interpolation = frame->outer;
+  free(frame);
+}
+
+/** Vydá jeden token textové části interpolace.
+ * Pokud už načetl uzavírací uvozovky, předá konec až po zbývajícím textu. */
+static ErrorCode interpolation_next(Scanner *scanner, Token *out) {
+  ScannerInterpolation *frame = scanner->interpolation;
+  ErrorCode error = ERR_OK;
+  if (!frame->ended)
+    error = string_text(scanner, frame->multiline, true, &frame->ended);
+  if (error != ERR_OK)
+    return error;
+  if (scanner->text_length != 0) {
+    out->text = scanner->text;
+    return finish(scanner, out, TOKEN_INTERPOLATION_TEXT);
+  }
+  if (frame->ended) {
+    interpolation_pop(scanner);
+    return finish(scanner, out, TOKEN_INTERPOLATION_END);
+  }
+
+  int ch;
+  error = skip_char(scanner); /* $ */
+  if (error == ERR_OK)
+    error = scanner_peek(scanner, 0, &ch);
+  if (error != ERR_OK)
+    return error;
+  if (ch == '{') {
+    error = skip_char(scanner);
+    if (error != ERR_OK)
+      return error;
+    // Uvnitř ${...} lexujeme výraz včetně případných odsazených větví.
+    frame->previous_depth = scanner->parenthesis_depth;
+    frame->previous_indentation = scanner->logical_indentation;
+    scanner->parenthesis_depth = 0;
+    frame->in_expression = true;
+    return finish(scanner, out, TOKEN_INTERPOLATION_EXPRESSION);
+  }
+  if (!is_letter(ch) && ch != '_')
+    return ERR_LEXICAL;
+  error = scan_identifier(scanner, out);
+  if (error != ERR_OK)
+    return error;
+  if (out->kind != TOKEN_IDENTIFIER)
+    return ERR_LEXICAL;
+  out->kind = TOKEN_INTERPOLATION_IDENTIFIER;
+  return ERR_OK;
+}
+
+/** Doplní druhý znak složeného operátoru, pokud odpovídá expected.
+ * Jinak ponechá tento znak pro další token a vydá jednoznakovou variantu. */
 ErrorCode pair(Scanner *scanner, Token *out, int expected, TokenKind with,
                TokenKind without) {
   int ch;
@@ -537,6 +665,10 @@ ErrorCode pair(Scanner *scanner, Token *out, int expected, TokenKind with,
   return finish(scanner, out, without);
 }
 
+/** Rozpozná operátor, oddělovač nebo anotaci @main.
+ * Závorky současně řídí, zda fyzický konec řádku vytvoří EOL.
+ * AI (Codex) doplnil ++, <-, =>, | a hranaté závorky podle promptu
+ * k rozšířením v hlavičce. */
 static ErrorCode scan_operator(Scanner *scanner, Token *out) {
   int ch;
   ErrorCode error = scanner_take(scanner, &ch);
@@ -554,7 +686,7 @@ static ErrorCode scan_operator(Scanner *scanner, Token *out) {
   case ';':
     return finish(scanner, out, TOKEN_SEMICOLON);
   case '+':
-    return finish(scanner, out, TOKEN_PLUS);
+    return pair(scanner, out, '+', TOKEN_CONCAT, TOKEN_PLUS);
   case '-':
     return finish(scanner, out, TOKEN_MINUS);
   case '/':
@@ -566,16 +698,38 @@ static ErrorCode scan_operator(Scanner *scanner, Token *out) {
     if (scanner->parenthesis_depth > 0)
       scanner->parenthesis_depth--;
     return finish(scanner, out, TOKEN_RPAREN);
-  case '=':
+  case '[':
+    scanner->parenthesis_depth++;
+    return finish(scanner, out, TOKEN_LBRACKET);
+  case ']':
+    if (scanner->parenthesis_depth > 0)
+      scanner->parenthesis_depth--;
+    return finish(scanner, out, TOKEN_RBRACKET);
+  case '=': {
+    int next;
+    error = scanner_peek(scanner, 0, &next);
+    if (error != ERR_OK)
+      return error;
+    if (next == '>')
+      return pair(scanner, out, '>', TOKEN_ARROW, TOKEN_EQUAL);
     return pair(scanner, out, '=', TOKEN_EQUAL_EQUAL, TOKEN_EQUAL);
-  case '<':
+  }
+  case '<': {
+    int next;
+    error = scanner_peek(scanner, 0, &next);
+    if (error != ERR_OK)
+      return error;
+    if (next == '-')
+      return pair(scanner, out, '-', TOKEN_GENERATOR, TOKEN_LESS);
     return pair(scanner, out, '=', TOKEN_LESS_EQUAL, TOKEN_LESS);
+  }
   case '>':
     return pair(scanner, out, '=', TOKEN_GREATER_EQUAL, TOKEN_GREATER);
   case '!':
     return pair(scanner, out, '=', TOKEN_NOT_EQUAL, TOKEN_NOT);
-  case '&':
-  case '|': {
+  case '|':
+    return pair(scanner, out, '|', TOKEN_OR, TOKEN_PIPE);
+  case '&': {
     int next;
     error = scanner_peek(scanner, 0, &next);
     if (error != ERR_OK)
@@ -585,7 +739,7 @@ static ErrorCode scan_operator(Scanner *scanner, Token *out) {
     error = skip_char(scanner);
     if (error != ERR_OK)
       return error;
-    return finish(scanner, out, ch == '&' ? TOKEN_AND : TOKEN_OR);
+    return finish(scanner, out, TOKEN_AND);
   }
   case '@': {
     int next;
@@ -604,19 +758,26 @@ static ErrorCode scan_operator(Scanner *scanner, Token *out) {
     return finish(scanner, out, TOKEN_MAIN);
   }
   default:
-    return ERR_LEXICAL; /* neznamy znak */
+    return ERR_LEXICAL; /* Neznámý znak mimo řetězec. */
   }
 }
 
-/** Entry point for the team's automaton, matching the shared TokenSource. */
+/** Načte jediný token pro společné rozhraní TokenSource.
+ * Text interpolace čte přímo. Ve vloženém výrazu znovu zpracuje odsazení.
+ * AI (Codex)*/
 ErrorCode scanner_next(void *context, Token *out) {
   Scanner *scanner = context;
   if (scanner == NULL || scanner->input == NULL || out == NULL)
     return ERR_INTERNAL;
-  bool ready;
-  ErrorCode error = scan_layout(scanner, out, &ready);
-  if (error != ERR_OK || ready)
-    return error;
+  bool in_string =
+      scanner->interpolation != NULL && !scanner->interpolation->in_expression;
+  ErrorCode error;
+  if (!in_string) {
+    bool ready;
+    error = scan_layout(scanner, out, &ready);
+    if (error != ERR_OK || ready)
+      return error;
+  }
   scanner_text_clear(scanner);
   int ch;
   error = scanner_peek(scanner, 0, &ch);
@@ -627,12 +788,36 @@ ErrorCode scanner_next(void *context, Token *out) {
                  .indentation = scanner->logical_indentation,
                  .starts_logical_line = scanner->at_line_start,
                  .preceded_by_line_break = scanner->line_break_pending};
-  // Readers fill kind/text/value and maintain the scanner's layout flags.
+  if (in_string)
+    return interpolation_next(scanner, out);
+  if (scanner->interpolation != NULL) {
+    if (ch == EOF)
+      return ERR_LEXICAL;
+    if (ch == '}') {
+      error = skip_char(scanner);
+      if (error != ERR_OK)
+        return error;
+      scanner->parenthesis_depth = scanner->interpolation->previous_depth;
+      scanner->logical_indentation =
+          scanner->interpolation->previous_indentation;
+      scanner->interpolation->in_expression = false;
+      return finish(scanner, out, TOKEN_INTERPOLATION_CLOSE);
+    }
+  }
+  // Čtečky doplní druh a hodnotu tokenu a posunou stav logického řádku.
   if (ch == EOF) {
     out->kind = TOKEN_EOF;
     return ERR_OK;
   }
-  if ((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || ch == '_')
+  if (ch == 's') {
+    int next;
+    error = scanner_peek(scanner, 1, &next);
+    if (error != ERR_OK)
+      return error;
+    if (next == '"')
+      return interpolation_open(scanner, out);
+  }
+  if (is_letter(ch) || ch == '_')
     return scan_identifier(scanner, out);
   if (ch >= '0' && ch <= '9')
     return scan_number(scanner, out);
@@ -649,10 +834,13 @@ ErrorCode scanner_next(void *context, Token *out) {
   return scan_operator(scanner, out);
 }
 
-/** Releases text borrowed by tokens, after all consumers have finished. */
+/** Uvolní paměť scanneru včetně případných rozpracovaných interpolací. */
 void scanner_destroy(Scanner *scanner) {
   if (scanner == NULL)
     return;
+  // AI (Codex)
+  while (scanner->interpolation != NULL)
+    interpolation_pop(scanner);
   free(scanner->text);
   *scanner = (Scanner){0};
 } // AI (Codex)
