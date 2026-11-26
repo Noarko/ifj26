@@ -112,7 +112,11 @@ void cg_call(CodeGen *code_gen, const char *name) {
   fprintf(code_gen->out, "CALL $%s\n", name);
 }
 // Implementácia codegen.h
-void cg_clear(CodeGen *code_gen) { fprintf(code_gen->out, "CLEARS\n"); }
+// AI (Claude), prompt: "funexp pada lebo CLEARS zmaze zasobnik volajuceho".
+// Zahodí jednu hodnotu z vrcholu zásobníka, zvyšok patrí volajúcemu.
+void cg_clear(CodeGen *code_gen) {
+  fprintf(code_gen->out, "POPS LF@%%left\n");
+}
 // Implementácia codegen.h
 void cg_push_int(CodeGen *code_gen, long long value) {
   fprintf(code_gen->out, "PUSHS ");
@@ -667,7 +671,9 @@ static void cg_statement(CodeGen *code_gen, const AstStatement *s) {
         cg_int_to_float(code_gen);
     }
     if (s->as.return_value == NULL || code_gen->returns_unit) {
-      cg_clear(code_gen);
+      // AI (Claude): "funexp pada lebo CLEARS zmaze zasobnik volajuceho". Hodnotu zahodí len vtedy, keď nejaká je.
+      if (s->as.return_value != NULL)
+        cg_clear(code_gen);
       cg_push_nil(code_gen);
     }
     cg_function_end(code_gen);
@@ -742,7 +748,9 @@ static void cg_function(CodeGen *code_gen, const AstFunction *function) {
 
   // Funkcia typu Unit vracia (), inak výsledok posledného výrazu alebo ()
   if (code_gen->returns_unit) {
-    cg_clear(code_gen);
+    // AI (Claude): "funexp pada lebo CLEARS zmaze zasobnik volajuceho". Výsledok posledného výrazu sa zahodí.
+    if (last != NULL && last->kind == AST_STMT_EXPRESSION)
+      cg_clear(code_gen);
     cg_push_nil(code_gen);
   } else if (last == NULL || last->kind != AST_STMT_EXPRESSION) {
     cg_push_nil(code_gen);
