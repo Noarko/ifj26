@@ -114,9 +114,7 @@ void cg_call(CodeGen *code_gen, const char *name) {
 // Implementácia codegen.h
 // AI (Claude), prompt: "funexp pada lebo CLEARS zmaze zasobnik volajuceho".
 // Zahodí jednu hodnotu z vrcholu zásobníka, zvyšok patrí volajúcemu.
-void cg_clear(CodeGen *code_gen) {
-  fprintf(code_gen->out, "POPS LF@%%left\n");
-}
+void cg_clear(CodeGen *code_gen) { fprintf(code_gen->out, "POPS LF@%%left\n"); }
 // Implementácia codegen.h
 void cg_push_int(CodeGen *code_gen, long long value) {
   fprintf(code_gen->out, "PUSHS ");
@@ -671,7 +669,8 @@ static void cg_statement(CodeGen *code_gen, const AstStatement *s) {
         cg_int_to_float(code_gen);
     }
     if (s->as.return_value == NULL || code_gen->returns_unit) {
-      // AI (Claude): "funexp pada lebo CLEARS zmaze zasobnik volajuceho". Hodnotu zahodí len vtedy, keď nejaká je.
+      // AI (Claude): "funexp pada lebo CLEARS zmaze zasobnik volajuceho".
+      // Hodnotu zahodí len vtedy, keď nejaká je.
       if (s->as.return_value != NULL)
         cg_clear(code_gen);
       cg_push_nil(code_gen);
@@ -748,7 +747,8 @@ static void cg_function(CodeGen *code_gen, const AstFunction *function) {
 
   // Funkcia typu Unit vracia (), inak výsledok posledného výrazu alebo ()
   if (code_gen->returns_unit) {
-    // AI (Claude): "funexp pada lebo CLEARS zmaze zasobnik volajuceho". Výsledok posledného výrazu sa zahodí.
+    // AI (Claude): "funexp pada lebo CLEARS zmaze zasobnik volajuceho".
+    // Výsledok posledného výrazu sa zahodí.
     if (last != NULL && last->kind == AST_STMT_EXPRESSION)
       cg_clear(code_gen);
     cg_push_nil(code_gen);
