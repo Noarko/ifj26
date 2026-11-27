@@ -41,22 +41,14 @@ typedef struct {
   Scope *current; // ukazatel na aktivny scope
 } ScopeStack;
 
-/*---------------------------------------------------------*/
-/*inicializacia prazdneho AVL stromu*/
-void Init_AVL(AVLTree *tree);
-
-/*Funkcia pre volanie internej funkcie InsertNode()*/
-ErrorCode Insert_AVL(AVLTree *tree, TKey k, TData *data);
-
-/*Funkcia pre volanie internej funkcie SearchNode()*/
-TData *Search_AVL(AVLTree *tree, TKey k);
-
-/*Funkcia pre volanie internej funkcie FreeTree()*/
-void Free_AVL(AVLTree *tree);
-
 /*-----------------------------------------------------------*/
+/*Verejne funkcie, s ktorymi pracuje semanticka analyza, sprava rozsahov
+ * platnosti*/
 /*Inicializovanie scope*/
 void Scope_Init(ScopeStack *stack);
+
+/*Funkcia */
+ErrorCode Scope_Insert(ScopeStack *stack, TKey key, TData data);
 
 /*Funkcia vytvori novy scope*/
 ErrorCode Scope_Push(ScopeStack *stack);
